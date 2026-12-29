@@ -95,7 +95,7 @@
 
 ## 开发
 
-使用 [nsh](https://nsh.dev) **0.11.1**。打包需要 Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21，配置好 `ANDROID_HOME` 和 `JAVA_HOME`。设备或模拟器只在安装运行时需要。裁剪版运行时另需 Rust（`aarch64-linux-android`）、Android NDK 和 libclang；缺少 NDK 时可回退到预构建运行时。
+使用 [nsh](https://nsh.dev) **0.11.1**。打包需要 Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21，配置好 `ANDROID_HOME` 和 `JAVA_HOME`。设备或模拟器只在安装运行时需要。裁剪版运行时另需 Rust（`aarch64-linux-android`）、Android NDK 和 libclang；**缺少这些工具时 nsh 会静默回退到约 24 MB 的全功能运行时，Release 工作流会检测并拒绝发布这个大包。**
 
 ```sh
 nsh check                  # 类型检查

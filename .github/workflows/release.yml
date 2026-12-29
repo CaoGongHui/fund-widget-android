@@ -99,6 +99,17 @@ jobs:
           nsh package App.tsx --target android --abi arm64-v8a \
             --keystore "$KEYSTORE_PATH" --key-alias upload --keystore-password "$KEYSTORE_PASSWORD"
           ls -la .nsh/out/
+          APK=$(find .nsh/out -maxdepth 1 -name '*.apk' -not -name '*-android-aarch64.apk' -print -quit)
+          LIB=$(unzip -Z1 "$APK" | grep '^lib/arm64-v8a/libnsh.so$')
+          SIZE=$(stat -c '%s' "$APK")
+          LIB_SIZE=$(unzip -p "$APK" "$LIB" | wc -c)
+          echo "APK bytes: $SIZE; libnsh.so bytes: $LIB_SIZE"
+          # A missing NDK silently falls back to nsh's all-features runtime.
+          # That fallback is about 24 MB and must never become a release asset.
+          if [ "$SIZE" -gt 16000000 ] || [ "$LIB_SIZE" -gt 32000000 ]; then
+            echo 'ERROR: trimmed runtime was not produced; refusing to publish the oversized APK.' >&2
+            exit 1
+          fi
 
       - name: Write signed update manifest
         if: startsWith(github.ref, 'refs/tags/v')

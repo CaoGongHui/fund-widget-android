@@ -1,7 +1,6 @@
-// The mobile board: a compact top bar, underline tabs, a full-bleed quote
-// list with pull-to-refresh, and a slim status strip. Designed for a phone
-// first (44dp touch targets, no hover-only affordances, long-press actions).
-import { Scroll, Text, View, computed, effect, signal, createAnimatedValue } from 'nsh';
+// The board keeps market data independent of the selected tab and filter.
+import { Canvas, Scroll, Text, View, computed, effect, signal, createAnimatedValue } from 'nsh';
+import { groups, groupNames, sampleSeries, splitQuotes, type Group, type Series } from '../core/board';
 import type { ViewStyle, TextStyle, ImageStyle } from 'nsh';
 import { Button } from 'nsh/base';
 import { Haptics } from 'nsh/mobile';
@@ -13,10 +12,17 @@ import type { FundView, StockView } from '../core/types';
 import { activeTab, openSearchFor, openSettings, type TabKey } from './ui-state';
 import { dismissedVersion, dismissUpdate, updateState } from '../app/update';
 import { Badge, ChangePill, Dot, Icon, IconButton } from './primitives';
-import { FONT_NUM, FONT_UI, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette } from './theme';
+import { FONT_NUM, FONT_UI, changePalette, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette } from './theme';
 
-const ROW_HEIGHT = 72;
+const ROW_HEIGHT = 66;
 const PAGE_PAD = 16;
+const filter = signal<Group | 'all'>('all');
+const filtersOpen = signal(false);
+export function closeFilters() {
+  if (!filtersOpen()) return false;
+  filtersOpen.set(false);
+  return true;
+}
 
 function statusInfo(): { text: string; open: boolean } {
   const snap = snapshot();
@@ -44,9 +50,9 @@ function headerState() {
     statusColor: status.open ? p.statusOpen : p.statusClosed,
     addLabel: tab === 'funds' ? '添加基金' : '添加股票',
     addColor: p.gold,
-    addBg: ink(p.isLight ? 0.05 : 0.045),
-    iconColor: p.icon,
-    iconBg: ink(p.isLight ? 0.05 : 0.045),
+    addBg: goldAlpha(0.08),
+    iconColor: p.gold,
+    iconBg: goldAlpha(0.08),
   };
 }
 
@@ -55,7 +61,7 @@ function Header() {
   return (
     <View style={{ height: 64, paddingHorizontal: PAGE_PAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexShrink: 0 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text allowFontScaling={false} style={{ ...labelStyle(23, s().titleColor, 700, 29), letterSpacing: 0.2 }}>自选行情</Text>
+        <Text allowFontScaling={false} style={{ ...labelStyle(21, s().titleColor, 700, 27), letterSpacing: 0.2 }}>自选行情</Text>
         <View style={{ marginTop: 2, height: 18, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Dot color={s().dotColor} size={6} glow={s().statusOpen} pulse={s().statusOpen} />
           <Text
@@ -66,28 +72,32 @@ function Header() {
           </Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <IconButton testID="filter-btn" icon="funnel" label="筛选涨跌" size={44} iconSize={23}
+          active={filtersOpen() || filter() !== 'all'} onPress={() => filtersOpen.set(!filtersOpen())}
+          color={filtersOpen() || filter() !== 'all' ? palette().primaryText : s().iconColor}
+          background={filtersOpen() || filter() !== 'all' ? palette().primaryBg : s().iconBg} style={{ borderRadius: 22 }} />
         <IconButton
           testID="add-btn"
-          icon="plus"
+          icon="bookmark-plus"
           label={s().addLabel}
-          onPress={() => openSearchFor(activeTab())}
-          size={42}
-          iconSize={20}
+          onPress={() => { closeFilters(); filter.set('all'); openSearchFor(activeTab()); }}
+          size={44}
+          iconSize={24}
           color={s().addColor}
           background={s().addBg}
-          style={{ borderRadius: 14 }}
+          style={{ borderRadius: 22 }}
         />
         <IconButton
           testID="settings-btn"
-          icon="sliders"
+          icon="settings"
           label="打开设置"
-          onPress={() => openSettings()}
-          size={42}
-          iconSize={19}
+          onPress={() => { closeFilters(); openSettings(); }}
+          size={44}
+          iconSize={23}
           color={s().iconColor}
           background={s().iconBg}
-          style={{ borderRadius: 14 }}
+          style={{ borderRadius: 22 }}
         />
       </View>
     </View>
@@ -102,7 +112,7 @@ function tabState(tab: TabKey, label: string, count: number) {
     label,
     count,
     labelStyle: {
-      ...labelStyle(15.5, selected ? p.ivory : p.tabInactive, selected ? 700 : 500, 21),
+      ...labelStyle(15.5, selected ? p.primaryText : p.tabInactive, selected ? 700 : 500, 21),
       letterSpacing: 0.2,
       transitionProperty: 'color',
       transitionDuration: 180,
@@ -112,7 +122,7 @@ function tabState(tab: TabKey, label: string, count: number) {
       fontFamily: FONT_UI,
       fontSize: 13,
       fontWeight: 500,
-      color: selected ? p.gold : p.faint,
+      color: selected ? p.primaryText : p.tabInactive,
       fontVariant: ['tabular-nums'],
       transitionProperty: 'color',
       transitionDuration: 180,
@@ -139,6 +149,8 @@ function TabButton(props: { tab: TabKey; label: string; count: number }) {
       selected={s().selected}
       accessibilityLabel={`${s().label}，${s().count} 只`}
       onPress={() => {
+        closeFilters();
+        filter.set('all');
         if (activeTab() !== props.tab) {
           try { Haptics.selection(); } catch { /* no haptics on this device */ }
         }
@@ -187,27 +199,22 @@ function UpdateBanner() {
   );
 }
 
-const TAB_INDICATOR_W = 26;
-
 function Tabs() {
-  const hairline = computed(() => (palette().isLight ? 'rgba(42,62,88,0.10)' : 'rgba(255,255,255,0.07)'));
   const rowW = signal(0);
   const indicator = computed(() => {
     const w = rowW();
     const index = activeTab() === 'funds' ? 0 : 1;
-    // Two equal flex tabs: the indicator centers under the selected label.
-    const x = w > 0 ? (index + 0.5) * (w / 2) - TAB_INDICATOR_W / 2 : 0;
+    const x = index * w / 2;
     return {
+      width: w / 2,
       transform: `translateX(${x}px)`,
       opacity: w > 0 ? 1 : 0,
-      backgroundColor: palette().gold,
+      backgroundColor: palette().primaryBg,
     } as ViewStyle;
   });
   return (
-    <View style={{ backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: hairline(), flexShrink: 0, paddingHorizontal: 8 }}>
+    <View style={{ backgroundColor: palette().surface, marginHorizontal: PAGE_PAD, marginVertical: 6, borderRadius: 17, flexShrink: 0, padding: 4 }}>
       <View style={{ flexDirection: 'row', position: 'relative' }} onLayout={(e) => { rowW.set(e.bounds.size.width); }}>
-        <TabButton tab="funds" label="基金" count={snapshot().funds.length} />
-        <TabButton tab="stocks" label="股票" count={snapshot().stocks.length} />
         <View
           testID="tab-indicator"
           style={[
@@ -215,10 +222,7 @@ function Tabs() {
             {
               position: 'absolute',
               left: 0,
-              bottom: 0,
-              width: TAB_INDICATOR_W,
-              height: 3,
-              borderRadius: 2,
+              top: 0, height: 46, borderRadius: 13, pointerEvents: 'none',
             },
             {
               transitionProperty: 'transform, opacity',
@@ -227,6 +231,8 @@ function Tabs() {
             },
           ]}
         />
+        <TabButton tab="funds" label="基金" count={snapshot().funds.length} />
+        <TabButton tab="stocks" label="股票" count={snapshot().stocks.length} />
       </View>
     </View>
   );
@@ -250,7 +256,7 @@ function emptyState(tab: TabKey) {
   const p = palette();
   return {
     title: `还没有自选${tab === 'funds' ? '基金' : '股票'}`,
-    desc: tab === 'funds' ? '点右上角的「+」添加一只基金，盘中估值会自动刷新在这里。' : '点右上角的「+」添加一只股票，A股、港股和美股都能看。',
+    desc: tab === 'funds' ? '添加基金后，这里会自动刷新盘中估值。' : '支持添加 A 股、港股和美股。',
     buttonLabel: `添加第一只${tab === 'funds' ? '基金' : '股票'}`,
     orbitStyle: {
       width: 64,
@@ -340,12 +346,14 @@ function SkeletonRow() {
 const ROW_BASE: ViewStyle = {
   width: '100%',
   height: ROW_HEIGHT,
-  paddingHorizontal: PAGE_PAD,
+  paddingHorizontal: 12,
+  borderRadius: 16,
+  borderWidth: 1,
+  marginBottom: 7,
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: 12,
-  backgroundColor: 'transparent',
+  gap: 6,
   cursor: 'pointer',
 };
 
@@ -354,7 +362,7 @@ function rowInteraction() {
   return {
     hover: { backgroundColor: ink(p.isLight ? 0.035 : 0.045) } as ViewStyle,
     active: { backgroundColor: ink(p.isLight ? 0.07 : 0.085) } as ViewStyle,
-    hairline: p.isLight ? 'rgba(42,62,88,0.085)' : 'rgba(255,255,255,0.06)',
+    card: { ...ROW_BASE, backgroundColor: p.surface, borderColor: p.surfaceBorder },
     focusColor: p.goldSoft,
   };
 }
@@ -369,10 +377,37 @@ function Quote(props: { value: string; empty?: boolean; change?: number | null; 
     };
   });
   return (
-    <View style={{ flexShrink: 0, alignItems: 'flex-end', gap: 6 }}>
-      <Text allowFontScaling={false} style={{ ...numStyle(19, 600, s().valueColor), lineHeight: 24, letterSpacing: 0.2 }}>{props.value}</Text>
-      {props.showChange ? <ChangePill change={props.change} redUp={s().redUp} threshold={s().threshold} /> : null}
+    <View style={{ flexShrink: 0, minWidth: 81, alignItems: 'flex-end', gap: 2 }}>
+      <Text allowFontScaling={false} style={{ ...numStyle(18, 600, s().valueColor), lineHeight: 23 }}>{props.value}</Text>
+      {props.showChange ? <ChangePill compact change={props.change} redUp={s().redUp} threshold={s().threshold} /> : null}
     </View>
+  );
+}
+
+const series = signal(new Map<string, Series>());
+const entryKey = (q: FundView | StockView) => 'secid' in q ? q.secid : q.code;
+const listWidth = signal(0);
+
+function Trend(props: { entry: FundView | StockView }) {
+  return (
+    <If when={listWidth() >= 345}>
+      <Canvas style={{ width: 54, height: 24, flexShrink: 0, pointerEvents: 'none' }} draw={(ctx, size) => {
+        const q = props.entry;
+        const points = series().get(entryKey(q))?.values;
+        if (!points || points.length < 2) return;
+        const low = Math.min(...points), range = Math.max(...points) - low;
+        ctx.beginPath();
+        ctx.strokeStyle = changePalette(q.change, config().redUp).color;
+        ctx.lineWidth = 1.7;
+        ctx.lineJoin = 'round';
+        points.forEach((value, index) => {
+          const x = 1 + index * (size.width - 2) / (points.length - 1);
+          const y = range ? 3 + (1 - (value - low) / range) * (size.height - 6) : size.height / 2;
+          if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }} />
+    </If>
   );
 }
 
@@ -401,7 +436,7 @@ function fundRowState(entry: FundView) {
     aria: `${name} ${entry.code}${ready ? `，${navLike ? '单位净值' : '估算净值'} ${formatNumber(entry.value, 4)}，涨跌幅 ${formatPercent(entry.change)}` : '，暂无数据'}`,
     hoverStyle: act.hover,
     activeStyle: act.active,
-    hairline: act.hairline,
+    card: act.card,
     focusColor: act.focusColor,
   };
 }
@@ -425,13 +460,13 @@ function FundRow(props: { entry: FundView }) {
           void openDetail('fund', e.code).catch((err) => showToast(`打开失败：${err?.message || err}`, 'error'));
         }}
         onLongPress={openMenu}
-        style={ROW_BASE}
+        style={s().card}
         hoverStyle={s().hoverStyle}
         activeStyle={s().activeStyle}
         focusVisibleStyle={{ outlineWidth: 2, outlineColor: s().focusColor, outlineOffset: -2, outlineStyle: 'solid' }}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-          <Text allowFontScaling={false} style={{ ...labelStyle(16.5, s().nameColor, 600, 22), letterSpacing: 0.05, numberOfLines: 1, textOverflow: 'ellipsis' }}>{s().name}</Text>
+          <Text allowFontScaling={false} style={{ ...labelStyle(15, s().nameColor, 600, 21), numberOfLines: 1, textOverflow: 'ellipsis' }}>{s().name}</Text>
           <View style={{ height: 19, flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0 }}>
             {s().ready
               ? (
@@ -450,9 +485,9 @@ function FundRow(props: { entry: FundView }) {
               )}
           </View>
         </View>
+        <Trend entry={props.entry} />
         <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} redUp={s().redUp} threshold={s().threshold} />
       </View>
-      <View style={{ height: 1, marginHorizontal: PAGE_PAD, backgroundColor: s().hairline }} />
     </View>
   );
 }
@@ -479,7 +514,7 @@ function stockRowState(entry: StockView) {
     aria: `${name} ${entry.code}，${entry.market}${ready ? `，现价 ${formatPrice(entry.price)}，涨跌幅 ${formatPercent(entry.change)}` : '，暂无数据'}`,
     hoverStyle: act.hover,
     activeStyle: act.active,
-    hairline: act.hairline,
+    card: act.card,
     focusColor: act.focusColor,
   };
 }
@@ -503,13 +538,13 @@ function StockRow(props: { entry: StockView }) {
           void openDetail('stock', e.secid).catch((err) => showToast(`打开失败：${err?.message || err}`, 'error'));
         }}
         onLongPress={openMenu}
-        style={ROW_BASE}
+        style={s().card}
         hoverStyle={s().hoverStyle}
         activeStyle={s().activeStyle}
         focusVisibleStyle={{ outlineWidth: 2, outlineColor: s().focusColor, outlineOffset: -2, outlineStyle: 'solid' }}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-          <Text allowFontScaling={false} style={{ ...labelStyle(16.5, s().nameColor, 600, 22), letterSpacing: 0.05, numberOfLines: 1, textOverflow: 'ellipsis' }}>{s().name}</Text>
+          <Text allowFontScaling={false} style={{ ...labelStyle(15, s().nameColor, 600, 21), numberOfLines: 1, textOverflow: 'ellipsis' }}>{s().name}</Text>
           <View style={{ height: 19, flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0 }}>
             {s().ready
               ? (
@@ -528,9 +563,9 @@ function StockRow(props: { entry: StockView }) {
               )}
           </View>
         </View>
+        <Trend entry={props.entry} />
         <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} redUp={s().redUp} threshold={s().threshold} />
       </View>
-      <View style={{ height: 1, marginHorizontal: PAGE_PAD, backgroundColor: s().hairline }} />
     </View>
   );
 }
@@ -538,33 +573,92 @@ function StockRow(props: { entry: StockView }) {
 // ───────────────────────── watchlist ─────────────────────────
 
 function watchlistState() {
-  const p = palette();
   const snap = snapshot();
   const tab = activeTab();
   const entries: Array<FundView | StockView> = tab === 'funds' ? snap.funds : snap.stocks;
+  const buckets = splitQuotes(entries);
+  const visible = groups.filter(g => buckets[g].length && (filter() === 'all' || filter() === g));
   return {
     tab,
-    isFunds: tab === 'funds',
+    buckets, visible,
     count: entries.length,
     empty: entries.length === 0,
     loading: !snap.loaded && !entries.some((e) => e.ready) && entries.length > 0,
-    caption: p.section,
-    hint: p.faint,
     captionText: tab === 'funds' ? '自选基金' : '自选股票',
     refreshing: userRefreshing(),
   };
 }
 
+const options: Array<Group | 'all'> = ['all', ...groups];
+function Filters() {
+  return (
+    <If when={filtersOpen() || filter() !== 'all'}>
+      <View style={{ flexDirection: 'row', marginHorizontal: PAGE_PAD, marginBottom: 5, flexShrink: 0 }}>
+        <Each of={options} key={(opt) => opt}>{(opt) => (
+          <Button testID={`filter-${opt()}`} selected={filter() === opt()}
+            onPress={() => { filter.set(opt()); closeFilters(); }}
+            style={{ flex: 1, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: filter() === opt() ? goldAlpha(0.12) : 'transparent' }}>
+            <Text style={labelStyle(13, filter() === opt() ? palette().gold : palette().muted, 600)}>{opt() === 'all' ? '全部' : groupNames[opt() as Group]}</Text>
+          </Button>
+        )}</Each>
+      </View>
+    </If>
+  );
+}
+
+function groupColor(group: Group) {
+  return changePalette(group === 'positive' ? 1 : group === 'negative' ? -1 : 0, config().redUp).color;
+}
+
+function QuoteList() {
+  const s = computed(watchlistState);
+  return (
+    <Scroll testID={s().tab === 'funds' ? 'fund-scroll' : 'stock-scroll'}
+      style={{ flex: 1, minHeight: 0 }} contentStyle={{ flexGrow: 1, paddingHorizontal: PAGE_PAD, paddingBottom: 10, paddingTop: 6 }}
+      refreshing={s().refreshing} onRefresh={() => refreshFromPull()} scrollbar={false}>
+      <View testID="board-summary" style={{ backgroundColor: palette().surface, backgroundImage: palette().summaryGradient,
+        borderRadius: 20, borderWidth: 1, borderColor: palette().surfaceBorder, padding: 14, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={labelStyle(15, palette().ivory, 600)}>{s().captionText}</Text>
+          <Text style={labelStyle(12, palette().muted)}>{s().buckets.pending.length ? `${s().buckets.pending.length} 只待更新` : `共 ${s().count} 只`}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Each of={groups.slice(0, 3)} key={(g) => g}>{(g) => (
+            <View style={{ flex: 1, paddingVertical: 9, borderRadius: 12, backgroundColor: palette().surface, alignItems: 'center', gap: 2 }}>
+              <Text style={numStyle(21, 700, groupColor(g()))}>{s().buckets[g()].length}</Text>
+              <Text style={labelStyle(12, palette().muted)}>{groupNames[g()]}</Text>
+            </View>
+          )}</Each>
+        </View>
+      </View>
+      <If when={!s().visible.length}>
+        <Button testID="reset-filter" onPress={() => filter.set('all')} style={{ height: 80, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={labelStyle(14, palette().gold)}>暂无匹配行情，查看全部</Text>
+        </Button>
+      </If>
+      <Each of={s().visible} key={(g) => g}>{(g) => (
+        <View>
+          <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 3 }}>
+            <Dot color={groupColor(g())} size={7} />
+            <Text style={labelStyle(13, palette().section, 600)}>{groupNames[g()]} · {s().buckets[g()].length}</Text>
+          </View>
+          <Each of={s().buckets[g()]} key={entryKey}>{(item) => (
+            <If when={'secid' in item()} else={<FundRow entry={item() as FundView} />}>
+              <StockRow entry={item() as StockView} />
+            </If>
+          )}</Each>
+        </View>
+      )}</Each>
+      <Text style={{ ...labelStyle(11.5, palette().faint, 400, 20), textAlign: 'center' }}>点按看详情 · 长按可移出</Text>
+    </Scroll>
+  );
+}
+
 function Watchlist() {
   const s = computed(watchlistState);
   return (
-    <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ height: 36, paddingHorizontal: PAGE_PAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-        <Text allowFontScaling={false} style={{ ...labelStyle(12, s().caption, 500, 18), letterSpacing: 0.55 }}>{s().captionText}</Text>
-        {s().empty ? null : (
-          <Text allowFontScaling={false} style={{ ...labelStyle(11.5, s().hint, 400, 17), letterSpacing: 0.15 }}>点按看详情 · 长按可移出</Text>
-        )}
-      </View>
+    <View style={{ flex: 1, minHeight: 0 }} onLayout={(e) => listWidth.set(e.bounds.size.width)}>
+      <Filters />
       <View style={{ flex: 1, minHeight: 0 }}>
         {s().empty
           ? <EmptyState tab={s().tab} />
@@ -574,34 +668,7 @@ function Watchlist() {
                 <SkeletonRow /><SkeletonRow /><SkeletonRow /><SkeletonRow /><SkeletonRow /><SkeletonRow />
               </View>
             )
-            : (
-              <If
-                when={s().isFunds}
-                else={
-                  <Scroll
-                    testID="stock-scroll"
-                    style={{ flex: 1, minHeight: 0 }}
-                    contentStyle={{ flexGrow: 1, paddingBottom: 6 }}
-                    refreshing={s().refreshing}
-                    onRefresh={() => refreshFromPull()}
-                    scrollbar={false}
-                  >
-                    <Each of={snapshot().stocks} key={(st: StockView) => st.secid}>{(item) => <StockRow entry={item()} />}</Each>
-                  </Scroll>
-                }
-              >
-                <Scroll
-                  testID="fund-scroll"
-                  style={{ flex: 1, minHeight: 0 }}
-                  contentStyle={{ flexGrow: 1, paddingBottom: 6 }}
-                  refreshing={s().refreshing}
-                  onRefresh={() => refreshFromPull()}
-                  scrollbar={false}
-                >
-                  <Each of={snapshot().funds} key={(f: FundView) => f.code}>{(item) => <FundRow entry={item()} />}</Each>
-                </Scroll>
-              </If>
-            )}
+            : <If when={s().tab === 'funds'} else={<QuoteList />}><QuoteList /></If>}
       </View>
     </View>
   );
@@ -655,7 +722,7 @@ function footerState() {
 function FooterStatus() {
   const s = computed(footerState);
   return (
-    <View style={{ flexShrink: 0, height: 46, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: 1, borderColor: s().borderColor }}>
+    <View style={{ flexShrink: 0, height: 46, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette().surface, borderTopWidth: 1, borderColor: s().borderColor }}>
       <IconButton testID="refresh-btn" icon="refresh" label={s().refreshLabel} onPress={() => refreshFromPull()} size={36} iconSize={17} color={s().iconColor} style={{ borderRadius: 12 }} iconStyle={s().spin} />
       <Text testID="status-strip" allowFontScaling={false} style={s().copyStyle}>{s().status}</Text>
       <View style={{ width: 36, height: 36 }} />
@@ -664,6 +731,18 @@ function FooterStatus() {
 }
 
 export function MainView() {
+  let previous = new Map<string, Series>();
+  effect(() => {
+    const snap = snapshot();
+    const next = new Map<string, Series>();
+    for (const q of [...snap.funds, ...snap.stocks]) {
+      const key = entryKey(q);
+      const sample = sampleSeries(previous.get(key), q);
+      if (sample) next.set(key, sample);
+    }
+    previous = next;
+    series.set(next);
+  });
   const listOpacity = createAnimatedValue(1);
   const listShift = createAnimatedValue(0);
   let firstTab = true;

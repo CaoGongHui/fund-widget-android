@@ -1,6 +1,10 @@
 // Imported SVGs are ImageAssets; tintColor recolors these monochrome templates.
-// Only the icons the mobile UI actually draws are bundled, so unused SVGs stay
-// out of the APK.
+// Lucide ba5f43cc2e64b851946d0b6bb97c6e81fb0ab74a (assets/icons/LICENSE.lucide).
+// The two filled quote markers are the app's original assets.
+import bookmarkPlus from '../../assets/icons/bookmark-plus.svg';
+import funnel from '../../assets/icons/funnel.svg';
+import settings from '../../assets/icons/settings.svg';
+import arrowDownWideNarrow from '../../assets/icons/arrow-down-wide-narrow.svg';
 import arrowLeft from '../../assets/icons/arrow-left.svg';
 import search from '../../assets/icons/search.svg';
 import x from '../../assets/icons/x.svg';
@@ -15,6 +19,10 @@ import triUp from '../../assets/icons/tri-up.svg';
 import triDown from '../../assets/icons/tri-down.svg';
 
 export const ICONS = {
+  'bookmark-plus': bookmarkPlus,
+  funnel,
+  settings,
+  'arrow-down-wide-narrow': arrowDownWideNarrow,
   arrowLeft,
   search,
   x,

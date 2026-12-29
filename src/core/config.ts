@@ -21,7 +21,7 @@ export const DEFAULT_PREFS: Readonly<AppConfig> = Object.freeze({
   alwaysOnTop: false,
   compact: false,
   autoLaunch: false,
-  theme: 'dark',
+  theme: 'light',
   bounds: null,
 });
 
@@ -55,7 +55,7 @@ export function normalizeConfig(raw: Partial<AppConfig> | Record<string, unknown
   for (const key of ['onlyRefreshInTradingHours', 'useLinkedEtf', 'useIndexModel', 'redUp', 'alwaysOnTop', 'compact', 'autoLaunch']) {
     c[key] = typeof c[key] === 'boolean' ? c[key] : (DEFAULT_PREFS as any)[key];
   }
-  c.theme = c.theme === 'light' ? 'light' : 'dark';
+  if (c.theme !== 'light' && c.theme !== 'dark') c.theme = DEFAULT_PREFS.theme;
   const validPinned = (p: unknown): string | null => {
     if (typeof p !== 'string') return null;
     if (p.startsWith('fund:')) {

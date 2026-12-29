@@ -8,7 +8,7 @@ import { BackHandler } from 'nsh/mobile';
 import { bootstrap, refreshOnForeground } from './src/app/actions';
 import { config, configLoaded, toast, rowMenu } from './src/app/state';
 import { activeTab, closeOverlay, screen } from './src/ui/ui-state';
-import { MainView, RowSheet } from './src/ui/MainView';
+import { MainView, RowSheet, closeFilters } from './src/ui/MainView';
 import { SearchPanel } from './src/ui/SearchPanel';
 import { SettingsPanel } from './src/ui/SettingsPanel';
 import { dangerTint, goldAlpha, labelStyle, pageStyle, palette, successTint } from './src/ui/theme';
@@ -74,7 +74,7 @@ function Shell() {
       closeOverlay();
       return true;
     }
-    return false;
+    return closeFilters();
   });
 
   // Coming back from the background: run a tick at once (it fetches only when

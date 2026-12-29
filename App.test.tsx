@@ -20,21 +20,31 @@ test("看板加载个人自选，手机布局的触控尺寸与标签切换都�
   expect(app.accessibility("id:tab-funds")?.selected).toBe(true);
   expect(app.accessibility("id:tab-stocks")?.selected).toBe(false);
 
-  // Mobile touch targets: 42×42 header buttons, 46-tall tabs, 72-tall rows.
+  // Native icon targets and sliding segmented control.
   const add = app.layout("id:add-btn")!;
   expect(add.width).toBeGreaterThanOrEqual(42);
   expect(add.height).toBeGreaterThanOrEqual(42);
   const tab = app.layout("id:tab-funds")!;
   expect(tab.height).toBeGreaterThanOrEqual(44);
-  // Sliding underline indicator and animated content container exist.
+  expect(app.shows("id:board-summary")).toBe(true);
   expect(app.shows("id:tab-indicator")).toBe(true);
   expect(app.shows("id:tab-content")).toBe(true);
   const ind = app.layout("id:tab-indicator")!;
-  expect(ind.width).toBeGreaterThanOrEqual(20);
-  expect(ind.y).toBeGreaterThan(tab.y);
+  expect(Math.abs(ind.width - tab.width)).toBeLessThan(1);
+  expect(ind.y).toBe(tab.y);
   const row = app.layout("id:row-fund-288001")!;
   expect(row.height).toBeGreaterThanOrEqual(60);
   expect(row.width).toBeGreaterThanOrEqual(340);
+
+  await app.press("id:filter-btn");
+  await app.waitFor("id:filter-negative");
+  await app.back();
+  await app.waitUntil(() => !app.shows("id:filter-negative"));
+  await app.press("id:filter-btn");
+  await app.press("id:filter-pending");
+  await app.waitUntil(() => !app.shows("id:row-fund-288001"));
+  await app.press("id:filter-all");
+  await app.waitFor("id:row-fund-288001");
 
   await app.press("id:tab-stocks");
   await app.waitFor("id:row-stock-600619", { timeout: 30000 });
@@ -63,7 +73,9 @@ test("设置里红涨绿跌、主题、刷新间隔、估值来源即时生效�
   expect(app.accessibility("id:pref-redUp")?.checked).toBe("true");
   expect(app.accessibility("id:pref-useLinkedEtf")?.checked).toBe("true");
   expect(app.accessibility("id:interval-30")?.checked).toBe("true");
-  expect(app.accessibility("id:theme-dark")?.checked).toBe("true");
+  expect(app.accessibility("id:theme-light")?.checked).toBe("true");
+  await app.press("id:theme-dark");
+  await app.waitUntil(() => app.accessibility("id:theme-dark")?.checked === "true");
 
   await app.press("id:pref-redUp");
   await app.waitUntil(() => app.accessibility("id:pref-redUp")?.checked === "false");

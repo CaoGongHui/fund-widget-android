@@ -175,9 +175,10 @@ test("config normalizes lists, clamps numbers and fixes pinned fallback", () => 
   expect(defaultConfig().stocks).toEqual([...PERSONAL_STOCKS]);
   expect(defaultConfig().pinned).toBe("stock:1.600619");
   expect(defaultConfig().compact).toBe(false);
-  expect(defaultConfig().theme).toBe("dark");
+  expect(defaultConfig().theme).toBe("light");
   expect(normalizeConfig({ theme: "light" }).theme).toBe("light");
-  expect(normalizeConfig({ theme: "blue" }).theme).toBe("dark");
+  expect(normalizeConfig({ theme: "dark" }).theme).toBe("dark");
+  expect(normalizeConfig({ theme: "blue" }).theme).toBe("light");
   expect(normalizeCache({ etfLinks: { "008163": "515450" }, fundNames: { "008163": "x" } }).etfLinks["008163"]).toBe("515450");
   const withNav = normalizeCache({ nav: { "288001": { date: "2026-12-22", nav: 2.5, growth: 0.4 } } });
   expect(withNav.nav?.["288001"].nav).toBe(2.5);

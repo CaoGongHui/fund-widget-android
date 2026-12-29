@@ -1,9 +1,42 @@
 # 自选行情 · Android
 
-个人自选基金 / 股票行情看板的安卓应用，用 [nsh](https://nsh.dev)（TSX + Rust 原生运行时）编写：原生 Android View 渲染，APK 约 12.8 MB，支持深色 / 浅色主题和应用内自动更新。
+在一个看板上跟踪基金、A 股、港股和美股。只加自选就能看行情和走势；录入持仓后，还能按币种查看今日收益和参考市值。应用使用 [nsh](https://nsh.dev)（TSX + Rust 原生运行时）开发。
 
-- 最新安装包：[Releases](https://github.com/CaoGongHui/fund-widget-android/releases)
-- 自动构建：GitHub Actions（见 `.github/workflows`）
+[下载安装包](https://github.com/CaoGongHui/fund-widget-android/releases) · [构建记录](https://github.com/CaoGongHui/fund-widget-android/actions) · [更新日志](CHANGES.md)
+
+> 本文介绍 `main` 分支。**v1.0.3 不包含新版看板、持仓收益和历史走势**。如需提前体验，可按下方开发说明从源码构建。
+
+## 快速上手
+
+1. **添加自选**：切换到「基金」或「股票」，点右上角的书签加号，搜索代码或名称，点结果添加。基金还支持拼音首字母。
+2. **查看行情**：点漏斗，筛选全部、上涨、下跌、持平或待更新。筛选只改变列表，顶部统计仍覆盖当前标签的全部自选。下拉或点底部刷新按钮更新，点单项打开东方财富详情。
+3. **录入持仓**：长按一行 →「编辑持仓」。填实际份额或股数；如果只知道市值，选「按金额」，核对页面上的报价、日期和折算数量后保存。没有带日期的有效报价时，仍可按数量录入。
+4. **查看收益**：回到看板，点眼睛图标隐藏或显示金额。基金和股票分别统计，未录入持仓的标的只参与涨跌数量统计。
+5. **清除或移除**：「编辑持仓」→「清除持仓」→「确认清除」只清空数量，保留自选。若要移出有持仓的标的，请先清除持仓，再长按选择「移出自选」。
+
+**按金额填的是该报价对应的持仓市值，不是买入成本。** 例如报价为 2.50 元、持仓市值为 250 元，保存的是 100 份。后续报价变动只更新市值和收益，不会重新换算份额。金额最多 2 位小数，数量最多 6 位小数。
+
+## 收益怎么算
+
+- **基金**：通常为持有份额 ×（当前估算净值或正式净值 − 上期净值）。当期正式净值公布并刷新后替代估值。遇到分红等造成净值差与公布涨幅不一致时，参考公布涨幅估算。
+- **股票**：持有股数 × 当日每股涨跌额。缺少直接基准但有有效涨跌幅时，可反推估算。美股按美东交易日判断，避免北京时间跨午夜后误判。
+- **汇总**：人民币（CNY）、港币（HKD）和美元（USD）分开显示，不做汇率换算。收益按当前数量估算全天变动，不追踪日内买卖、费用或累计成本，不等同于券商账单。
+- **数据不全**：例如「收益已计 4/6 只」表示只汇总了 4 只，不把其余 2 只当作零收益。全部无法计算时显示 `--`。只有全部计入且基准有效时才显示收益率，分母是对应持仓的基准市值。
+
+## 走势怎么看
+
+| 图下标记 | 数据含义 |
+| --- | --- |
+| 分时 | 股票或场内 ETF 的分钟行情 |
+| 关联ETF | 联接基金所跟踪 ETF 的走势，不是基金自身净值 |
+| 采样 | 本机同日、同来源的连续报价，最多保留 30 个采样点 |
+| 近 N 期 | 普通基金采样不足时使用的历史单位净值，最多 20 期，不是当日分时 |
+| 月-日 | 分时数据与当前报价日期不一致，标注缓存行情日期 |
+
+走势会缓存在本机。没有足够的有效数据时不画线，图表请求失败不影响主行情。
+
+<details>
+<summary>旧版实机截图（v1.0.3，仅供参考）</summary>
 
 | 深色看板 | 浅色看板 | 股票 |
 | --- | --- | --- |
@@ -17,26 +50,29 @@
 | --- | --- | --- |
 | ![更新横幅](docs/update-banner.png) | ![更新设置](docs/update-settings.png) | ![安装未知应用](docs/update-permission.png) |
 
-## 功能
+</details>
 
-- **实时看板**：基金（盘中估值 / 官方净值、估算净值与涨跌幅、估值时间）与股票（现价、涨跌幅、A股 / 港股 / 美股）两个标签。
-- **手机端交互**：顶栏大标题 + 交易状态与北京时间走秒；下划线标签带滑动指示条和列表淡入动画；全宽行情列表支持下拉刷新；点按看详情（东方财富网页），长按弹出操作面板（查看详情 / 移出自选，点空白或返回键关闭）。
-- **添加自选**：搜索页支持基金代码 / 名称 / 拼音首字母，以及 A股、港股、美股；结果一次点按即添加。
+## 看板与设置
+
+- **看板**：默认浅色航空蓝主题，也可切换深色。基金与股票标签显示自选数量，卡片按涨跌分组，区分估值、正式净值和待更新状态。
 - **设置**：深色 / 浅色主题、红涨绿跌、仅交易时段自动刷新、15/30/60 秒刷新间隔、联接 ETF 估算、指数拟合估算、自选管理。
-- **休市不空转**：开启「仅交易时段自动刷新」时，休市 / 午休 / 周末不发请求，状态条显示「休市不自动刷新」或「已收盘，等待晚间净值」。
-- **快速启动**：上次行情持久化到本地，暖启动先点亮看板（~0.1 s），联网后无感替换；缓存净值仍是当期时不重复请求官方净值。
+- **刷新与缓存**：启动时先显示缓存，再联网更新。开启「仅交易时段自动刷新」后，关注的市场都休市时暂停常规定时刷新；启动、手动刷新和晚间净值检查不等同于常规定时刷新。
 - **应用内更新**：启动后静默检查 GitHub Releases，有新版本时顶部显示横幅；设置页「关于与更新」可手动检查、查看更新说明、下载校验并调起系统安装器。
 
 ## 数据口径
 
 沿用桌面版自选行情的规则（`src/core/`）：
 
-- 新浪盘中估值（GBK；联接基金按目标 ETF ×0.95、场内 ETF 按自身价格）
+- 新浪盘中估值（GBK）；采用 ETF 估算时，联接基金默认用目标 ETF 涨跌幅 × 0.95 估算自身涨跌幅，场内 ETF 使用自身行情
 - 东方财富最新净值（晚间公布后覆盖估值）、ETF / 指数实时行情、指数拟合模型（1–2 个指数、60/40 验证）
 - A股 / 港股 / 美股交易时段与北京时间状态
 - 指数数据来自各公开行情接口，结果仅供参考
 
-默认自选在 `src/core/config.ts` 的 `PERSONAL_FUNDS` / `PERSONAL_STOCKS` 中修改。本地存储键：`fundwidget.android.config`、`fundwidget.android.cache`、`fundwidget.android.snapshot`（nsh `Storage`）。
+## 本地数据与隐私
+
+持仓数量、金额显示偏好和自选列表由 nsh `Storage` 保存在本机。眼睛图标只遮挡看板金额，不加密数据。应用会向行情服务请求自选标的的公开报价，收益在本地计算。**清除应用数据或卸载前，请自行记录持仓。**
+
+默认自选见 [配置](src/core/config.ts) 中的 `PERSONAL_FUNDS` / `PERSONAL_STOCKS`。存储键以 `fundwidget.android.` 开头：`config` 保存设置和持仓，`cache` 保存估值相关缓存，`snapshot` 保存上次看板，`trends.v1` 保存历史走势和采样。
 
 ## 自动更新与发布
 
@@ -55,16 +91,16 @@
 
 **仓库 Secrets**（Settings → Secrets and variables → Actions）：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_UPDATE_KEY_BASE64`。转成 base64 的 release keystore、update keystore 私钥和清单签名私钥不要提交到仓库；丢失 keystore 后已安装用户将无法应用内升级。
 
-**CI**：`CI` 工作流在 push / PR 到 main 时运行 `nsh check` 和核心逻辑测试；`Release` 工作流也可通过 `workflow_dispatch` 手动触发（只产出 Actions artifact，不发布 Release）。
+**CI**：[CI](.github/workflows/ci.yml) 和 [Release](.github/workflows/release.yml) 的测试步骤运行 `nsh check` 和 `nsh test test/core.test.ts`，不包含收益、走势和应用交互测试。发布前请在本地跑完整测试。手动触发 Release 仅生成 Actions artifact，不发布 GitHub Release。
 
 ## 开发
 
-需要 [nsh](https://nsh.dev) **0.11.1**。打包 APK 还需要 Android SDK（platforms;android-36、build-tools、platform-tools）、JDK 21，以及一台设备或模拟器。想产出裁剪版 `libnsh.so`（12.8 MB 包）还需 Rust（`aarch64-linux-android` target）、Android NDK 和 libclang；没有时会自动退回预构建运行时（包约 24 MB，功能不变）。
+使用 [nsh](https://nsh.dev) **0.11.1**。打包需要 Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21，配置好 `ANDROID_HOME` 和 `JAVA_HOME`。设备或模拟器只在安装运行时需要。裁剪版运行时另需 Rust（`aarch64-linux-android`）、Android NDK 和 libclang；缺少 NDK 时可回退到预构建运行时。
 
 ```sh
 nsh check                  # 类型检查
-nsh test                   # 全部测试：15 项核心逻辑 + 9 项应用测试（需要联网获取实时行情）
-nsh test test/core.test.ts # 只跑纯逻辑测试（不联网）
+nsh test                   # 全量回归，部分应用测试需要联网
+nsh test test/core.test.ts test/profit.test.ts test/trends.test.ts  # 离线逻辑测试
 
 # 打包 APK（arm64-v8a）
 nsh package App.tsx --target android --abi arm64-v8a
@@ -80,13 +116,13 @@ nsh package App.tsx --target android --abi arm64-v8a --run
 ```text
 App.tsx                 入口：页面切换、安全区 / 键盘、返回键、生命周期刷新、Toast
 nsh.json                应用元数据、更新源、状态栏、竖屏、权限与网络白名单
-App.test.tsx            9 项应用测试（headless 手机平台）
-test/core.test.ts       15 项核心逻辑测试
-src/core/               数据核心：行情接口、GBK、估值、指数拟合、交易时段、配置、格式化
-src/app/                状态信号、MarketService、Storage、操作、应用内更新
-src/ui/                 MainView、SearchPanel、SettingsPanel、primitives、theme、icons
+App.test.tsx            手机端交互、持仓编辑、隐私、缓存与更新测试
+test/                   核心逻辑、收益和走势测试
+src/core/               行情接口、估值、交易时段、分组、收益计算与走势解析
+src/app/                行情刷新、走势请求、本地存储、状态与应用内更新
+src/ui/                 看板、收益摘要、持仓编辑、搜索、设置、主题与图标
 assets/                 应用图标与 SVG 图标
-docs/                   实机截图
+docs/                   旧版实机截图
 ```
 
 ## 说明与边界
@@ -94,4 +130,5 @@ docs/                   实机截图
 - nsh 的 Android 目标打包为单个普通 Activity，不支持 Android 桌面小部件（`AppWidgetProvider` / `RemoteViews`），因此本应用是独立的手机 App，没有桌面小组件与轮播条。
 - 发布包只包含 `arm64-v8a`，要求 Android 8（API 26）及以上；需要 x86_64 模拟器调试时可加 `--abi x86_64`。
 - 行情来自公开接口，估值与最终净值可能有偏差，仅供参考；接口延迟由网络环境决定。
-- 当前 Release 使用项目自己的 release keystore 签名；从早期 debug 签名版本切换过来时，需要卸载一次再安装。
+- 调试包与正式包签名不同，不能直接覆盖安装。请优先使用同签名安装包，避免卸载导致本地持仓丢失。
+- 界面使用 [Lucide](https://lucide.dev/) 图标，见[图标许可证](assets/icons/LICENSE.lucide)。

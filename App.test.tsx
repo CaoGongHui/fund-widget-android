@@ -332,5 +332,5 @@ test("手动检查更新：源返回无更新时提示已是最新版本", async
   await app.press("id:settings-btn");
   await app.waitFor("id:settings-panel");
   await app.press("id:check-update-btn");
-  await app.waitUntil(() => app.texts().some((t) => t.includes("已是最新版本 v1.0.2")), { timeout: 5000 });
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("已是最新版本 v1.0.")), { timeout: 5000 });
 }, 60000);

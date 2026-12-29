@@ -6,7 +6,7 @@
 
 技术栈仍是 **nsh 0.11.1**：TSX + QuickJS 运行在 nsh 的 Android 宿主上（Android 原生 View + `StaticLayout` 文本），APK 由 `nsh package --target android` 直接打出，不需要 Gradle / Android Studio。
 
-**v1.0.2**：顶栏去掉应用图标改为大标题；操作面板点空白处可关闭；基金/股票标签切换有滑动下划线 + 列表淡入动画；「仅交易时段自动刷新」休市时真正停发请求；**新增应用内自动更新**（GitHub Release 检查 → 下载校验 → 调起系统安装器）；APK **12.6 MB**；暖启动 **~0.1 s 点亮**上次行情。
+**v1.0.3（当前 Release）**：顶栏去掉应用图标改为大标题；操作面板点空白处可关闭；基金/股票标签切换有滑动下划线 + 列表淡入动画；「仅交易时段自动刷新」休市时真正停发请求（状态条显示「休市不自动刷新 / 已收盘，等待晚间净值」）；**应用内自动更新**已实测跑通（GitHub Actions 自动构建 → 已装 v1.0.2 的 App 检测到 v1.0.3 → 下载校验 → 调起系统安装器 → 升级为 v1.0.3）；APK **12.8 MB**；暖启动 **~0.1 s 点亮**上次行情。
 
 | 深色看板 | 股票看板 | 长按操作面板 |
 | --- | --- | --- |
@@ -20,7 +20,11 @@
 | --- | --- |
 | ![搜索页](docs/search-empty.png) | ![搜索结果](docs/search.png) |
 
-以上均为真机模拟器（MuMu Android 12，1440×2560）实机截图。
+| 发现新版本横幅（v1.0.2 App 检测到 v1.0.3） | 设置页「关于与更新」 | 首次更新时的系统授权页 |
+| --- | --- | --- |
+| ![更新横幅](docs/update-banner.png) | ![更新设置](docs/update-settings.png) | ![安装未知应用授权](docs/update-permission.png) |
+
+以上均为真机模拟器（MuMu Android 12，1440×2560）实机截图（新版顶栏、标签、面板、搜索、设置截图已按 v1.0.3 重新截取）。
 
 ## 手机端设计
 
@@ -111,7 +115,7 @@ src/ui/
   ui-state.ts           当前页面、标签、搜索状态
 assets/                 应用图标与模板 SVG 图标
 docs/                   真机模拟器截图
-release/                FundWidget-1.0.1-android.apk（12.6 MB，arm64-v8a）
+release/                FundWidget-1.0.3-android-aarch64.apk（12.8 MB，GitHub Release 下载副本）
 ```
 
 ## 运行、测试与打包
@@ -189,7 +193,9 @@ nsh package App.tsx --target android --abi arm64-v8a
 
 - `nsh check`：无类型错误。
 - `nsh test`：**24 项全部通过**（15 项核心 + 9 项应用：看板与触控尺寸/标签指示条、设置持久化与返回键、长按面板（含点空白关闭、点面板内不关）、搜索添加、底部刷新、暖启动与跳过净值请求、仅交易时段暂停/恢复与手动时钟校验、应用内更新全流程（用 `modules` 替身驱动 `nsh/updater`）、手动检查已是最新）。
-- 发布包：`nsh package App.tsx --target android --abi arm64-v8a` 在 `D:\fw-build` 用 Rust + NDK 编出裁剪版 `libnsh.so`（25.6 MB，预构建为 55.7 MB），APK **12.6 MB**；在 MuMu Android 12 模拟器（x86_64 + ARM 转译）安装、启动、加载实时行情正常，截图 `docs/board-dark.png` 即该包所截。
+- GitHub Actions：`CI` 在 main 每次 push 成功（`nsh check` + 15 项核心测试，约 12–17 s）；`Release` 由 tag 触发，v1.0.2 与 v1.0.3 均**成功**（约 10 分钟，含从源码用 Rust + NDK 编裁剪版 `libnsh.so`），自动上传 `FundWidget-X.Y.Z-android-aarch64.apk`（12.6–12.8 MB）、`latest.json`、`latest.json.sig` 到 GitHub Release。
+- **应用内更新端到端实测**（MuMu Android 12，x86_64 + ARM 转译）：模拟器安装 Release v1.0.2（versionCode 1）→ 冷启动约 1.2 s 后静默检查 → 列表上方出现「发现新版本 v1.0.3 · 去更新 ›」（GitHub latest.json 验签通过）→ 点横幅进设置页「关于与更新」→ 点「下载并安装 v1.0.3」→ 进度条 15% 截图 → 下载完成 → 首次弹出系统「安装未知应用」授权页（显示 自选行情 1.0.2）→ 允许并返回后自动弹出系统安装器「要更新此应用吗？」→ 点「更新」→ 系统提示「已安装应用」→ 打开 App，`dumpsys package` 显示 `versionName=1.0.3, versionCode=1000003`，看板/主题/自选全部保留。截图：`docs/update-banner.png`、`update-settings.png`、`update-permission.png`。
+- 发布包截图（v1.0.3）：`docs/` 下的看板深/浅、股票、长按面板、设置深/浅、搜索页均为升级后的 v1.0.3 实机截图；`docs/board-dark.png` 底部显示「更新于 … · 已收盘，等待晚间净值」。
 - 模拟器实机检查（截图见 `docs/`）：
   - 首次启动（清空应用数据后）加载个人默认自选 6 基金 / 6 股票，深色看板正常，顶栏北京时间走秒、底部「更新于 … · N 秒后刷新」倒计时正常；
   - 切换股票标签、长按行弹出操作面板、取消/返回关闭、搜索页输入 `005827` 出现结果并**一次点按变为「✓ 已添加」**（`keyboardShouldPersistTaps` 修复后）、添加后返回列表计数与条目更新；

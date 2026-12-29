@@ -8,6 +8,52 @@ import { expectedNavDate } from "./src/core/time";
 const APP = "./App.tsx";
 const PHONE = { width: 390, height: 844 };
 
+test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓存', async () => {
+  const key = 'fundwidget.android.config';
+  const storage = {
+    [key]: JSON.stringify({ ...defaultConfig(), funds: ['288001'], stocks: ['1.600619'] }),
+    'fundwidget.android.snapshot': JSON.stringify({ updatedAt: Date.now(),
+      funds: [{ code: '288001', name: '华夏经典混合', known: true, ready: true, kind: 'sina', value: 2.5, previousNav: 2.4, change: 4.17, date: '2026-12-28', time: '14:00:00', badge: '估 14:00' }],
+      stocks: [{ secid: '1.600619', code: '600619', market: 'A股', name: '海立股份', ready: true, price: 10, changeAmt: -1, change: -9.09, date: '2026-12-28', time: '14:00:00' }],
+    }),
+    'fundwidget.android.trends.v1': JSON.stringify({ history: { '288001': { date: '2026-12-25', values: [2.3, 2.4] } } }),
+  };
+  const options = { width: 340, height: 740, clock: { time: new Date('2026-12-28T06:00:00Z') }, network: { '*': { status: 500, delay: 8000 } } };
+  const app = await open(APP, { ...options, storage });
+  await app.waitFor('id:row-fund-288001');
+  await app.waitUntil(() => app.texts().includes('近2期'));
+  await app.longPress('id:row-fund-288001');
+  await app.press('id:sheet-position');
+  await app.press('id:position-amount');
+  await app.type('id:position-input', '250');
+  await app.waitUntil(() => app.texts().includes('折合约 100 份'));
+  await app.press('id:position-save');
+  await app.waitFor('id:profit-CNY');
+  expect(app.texts()).toContain('+10.00');
+  await app.press('id:tab-stocks');
+  await app.longPress('id:row-stock-600619');
+  await app.press('id:sheet-position');
+  await app.type('id:position-input', '20');
+  await app.press('id:position-save');
+  await app.waitFor('id:profit-CNY');
+  expect(app.texts()).toContain('-20.00');
+  await app.press('id:privacy-toggle');
+  await app.clock!.runFor(150);
+  await app.waitUntil(() => JSON.parse(app.storage()[key]).hideAmounts === true);
+  expect(JSON.parse(app.storage()[key]).positions).toEqual({ 'fund:288001': 100, 'stock:1.600619': 20 });
+  const resumed = await open(APP, { ...options, storage: app.storage() });
+  await resumed.waitFor('id:profit-CNY');
+  expect(resumed.texts()).not.toContain('+10.00');
+  await resumed.press('id:privacy-toggle');
+  expect(resumed.texts()).toContain('+10.00');
+  await resumed.longPress('id:row-fund-288001');
+  await resumed.press('id:sheet-position');
+  await resumed.press('id:position-clear');
+  await resumed.press('id:position-confirm-clear');
+  await resumed.waitFor('id:row-fund-288001');
+  expect(resumed.shows('id:profit-CNY')).toBe(false);
+}, 30000);
+
 test("看板加载个人自选，手机布局的触控尺寸与标签切换都正确", async () => {
   const app = await open(APP, { ...PHONE, network: "live" });
   await app.waitFor("id:row-fund-288001", { timeout: 30000 });

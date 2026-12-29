@@ -13,6 +13,7 @@ export interface SinaQuote {
 export interface NavQuote {
   date: string;
   nav: number;
+  previousNav?: number;
   growth: number | null;
 }
 
@@ -89,6 +90,8 @@ export interface StockSearchResult {
 export interface AppConfig {
   funds: string[];
   stocks: string[];
+  positions: Record<string, number>;
+  hideAmounts: boolean;
   pinned: string;
   refreshInterval: number;
   onlyRefreshInTradingHours: boolean;
@@ -128,6 +131,7 @@ export interface FundView {
   kind?: Valuation['kind'];
   selfEtf?: boolean;
   value?: number | null;
+  previousNav?: number;
   change?: number | null;
   date?: string;
   time?: string;

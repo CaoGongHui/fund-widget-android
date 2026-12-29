@@ -5,9 +5,12 @@
 // action sheet instead of desktop chrome.
 import { mount, computed, effect, keyboardFrame, lifecycle, safeArea, setColorScheme, Text, View } from 'nsh';
 import { BackHandler } from 'nsh/mobile';
-import { bootstrap, refreshOnForeground } from './src/app/actions';
+import { bootstrap, refreshOnForeground, savePosition } from './src/app/actions';
+import { startTrends } from './src/app/trends';
+import { positionKey } from './src/core/profit';
+import { PositionPanel } from './src/ui/PositionPanel';
 import { config, configLoaded, toast, rowMenu } from './src/app/state';
-import { activeTab, closeOverlay, screen } from './src/ui/ui-state';
+import { activeTab, closeOverlay, editing, screen } from './src/ui/ui-state';
 import { MainView, RowSheet, closeFilters } from './src/ui/MainView';
 import { SearchPanel } from './src/ui/SearchPanel';
 import { SettingsPanel } from './src/ui/SettingsPanel';
@@ -46,6 +49,7 @@ function ToastView() {
 }
 
 function Shell() {
+  startTrends();
   let initialTabDone = false;
   const insets = computed(() => {
     const a = safeArea();
@@ -100,6 +104,10 @@ function Shell() {
   return (
     <View style={[pageStyle(), { paddingTop: insets().top, paddingLeft: insets().left, paddingRight: insets().right, paddingBottom: insets().bottom }]}>
       {screen() === 'main' ? <MainView /> : null}
+      <If when={editing()}>{(entry) => (
+        <PositionPanel entry={entry()} units={config().positions[positionKey(entry())] ?? 0}
+          onClose={closeOverlay} onSave={(units) => { savePosition(positionKey(entry()), units); closeOverlay(); }} />
+      )}</If>
       {screen() === 'search' ? <View testID="search-panel" style={{ flex: 1, minHeight: 0 }}><SearchPanel /></View> : null}
       {screen() === 'settings' ? <View testID="settings-panel" style={{ flex: 1, minHeight: 0 }}><SettingsPanel /></View> : null}
       <RowSheet />

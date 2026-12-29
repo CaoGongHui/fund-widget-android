@@ -6,6 +6,7 @@ import { Button } from 'nsh/base';
 import { Haptics } from 'nsh/mobile';
 import appInfo from '../app/info';
 import { config, snapshot } from '../app/state';
+import { positionKey } from '../core/profit';
 import { removeFund, removeStock, setPreference } from '../app/actions';
 import { checkUpdate, currentVersion, installUpdate, updateState } from '../app/update';
 import type { FundView, StockView } from '../core/types';
@@ -231,6 +232,10 @@ function manageRowState(kind: 'fund' | 'stock', entry: FundView | StockView) {
 function ManageRow(props: { kind: 'fund' | 'stock'; entry: FundView | StockView }) {
   const s = computed(() => manageRowState(props.kind, props.entry));
   function remove(): void {
+    if (config().positions[positionKey(props.entry)]) {
+      settingsNotice.set({ text: '请先在自选列表长按该项，进入编辑持仓清除持仓。', kind: 'error' });
+      return;
+    }
     const info = manageRowState(props.kind, props.entry);
     if (props.kind === 'fund') removeFund(info.code);
     else removeStock(info.secid);

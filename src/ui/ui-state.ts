@@ -1,7 +1,9 @@
 // UI-only signals: which overlay is showing and the selected watchlist tab.
 import { signal } from 'nsh';
+import type { FundView, StockView } from '../core/types';
 
-export type Screen = 'main' | 'search' | 'settings';
+export type Screen = 'main' | 'search' | 'settings' | 'position';
+export const editing = signal<FundView | StockView | null>(null);
 export type TabKey = 'funds' | 'stocks';
 export type NoticeKind = 'info' | 'success' | 'error';
 
@@ -25,5 +27,6 @@ export function openSettings(): void {
 
 export function closeOverlay(): void {
   screen.set('main');
+  editing.set(null);
   settingsNotice.set(null);
 }

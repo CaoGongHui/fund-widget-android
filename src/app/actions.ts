@@ -28,6 +28,21 @@ export function flushConfigWrite(): void {
   return;
 }
 
+export function savePosition(key: string, units: number): void {
+  const c = config();
+  const next = normalizeConfig({ ...c, positions: { ...c.positions, [key]: units } });
+  if (units !== 0 && next.positions[key] !== units) {
+    showToast('持仓无效，请核对自选和数量', 'error');
+    return;
+  }
+  flushConfigWrite();
+  config.set(next);
+  void writeConfigFile(next).then(() => showToast(units ? '已保存持仓' : '已清除持仓', 'success')).catch(() => {
+    if (config() === next) config.set(c);
+    showToast('持仓写入失败，请重试', 'error');
+  });
+}
+
 export function updateConfig(patch: Partial<AppConfig>): AppConfig {
   const next = normalizeConfig({ ...config(), ...patch });
   config.set(next);

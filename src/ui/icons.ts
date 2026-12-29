@@ -2,6 +2,10 @@
 // Lucide ba5f43cc2e64b851946d0b6bb97c6e81fb0ab74a (assets/icons/LICENSE.lucide).
 // The two filled quote markers are the app's original assets.
 import bookmarkPlus from '../../assets/icons/bookmark-plus.svg';
+// Additional Lucide assets from lucide-static 1.96.0.
+import eye from '../../assets/icons/eye.svg';
+import eyeOff from '../../assets/icons/eye-off.svg';
+import wallet from '../../assets/icons/wallet.svg';
 import funnel from '../../assets/icons/funnel.svg';
 import settings from '../../assets/icons/settings.svg';
 import arrowDownWideNarrow from '../../assets/icons/arrow-down-wide-narrow.svg';
@@ -19,6 +23,7 @@ import triUp from '../../assets/icons/tri-up.svg';
 import triDown from '../../assets/icons/tri-down.svg';
 
 export const ICONS = {
+  eye, eyeOff, wallet,
   'bookmark-plus': bookmarkPlus,
   funnel,
   settings,

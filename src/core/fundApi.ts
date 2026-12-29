@@ -62,13 +62,16 @@ export async function fetchEstimates(codes: string[]): Promise<Map<string, SinaQ
 
 /** Latest published unit NAV (fund companies publish in the evening). */
 export async function fetchLatestNav(code: string): Promise<NavQuote | null> {
-  const url = `https://api.fund.eastmoney.com/f10/lsjz?fundCode=${code}&pageIndex=1&pageSize=1`;
+  const url = `https://api.fund.eastmoney.com/f10/lsjz?fundCode=${code}&pageIndex=1&pageSize=2`;
   const json: any = await (await fetchWithTimeout(url, EM_REFERER)).json();
   const row = json?.Data?.LSJZList?.[0];
   if (!row || !row.DWJZ) return null;
+  const prior = json?.Data?.LSJZList?.[1];
+  const previousNav = Number(prior?.DWJZ);
   return {
     date: row.FSRQ,
     nav: Number(row.DWJZ),
+    previousNav: prior?.FSRQ < row.FSRQ && Number.isFinite(previousNav) && previousNav > 0 ? previousNav : undefined,
     growth: row.JZZZL === '' || row.JZZZL === undefined || row.JZZZL === null ? null : Number(row.JZZZL),
   };
 }

@@ -1,6 +1,8 @@
 // The board keeps market data independent of the selected tab and filter.
 import { Canvas, Scroll, Text, View, computed, effect, signal, createAnimatedValue } from 'nsh';
-import { groups, groupNames, sampleSeries, splitQuotes, type Group, type Series } from '../core/board';
+import { groups, groupNames, splitQuotes, type Group } from '../core/board';
+import { trendFor } from '../app/trends';
+import { ProfitSummary } from './ProfitSummary';
 import type { ViewStyle, TextStyle, ImageStyle } from 'nsh';
 import { Button } from 'nsh/base';
 import { Haptics } from 'nsh/mobile';
@@ -9,7 +11,7 @@ import { refreshFromPull, refreshNow, openDetail, removeFromMenu } from '../app/
 import { formatBJT, formatNumber, formatPercent, formatPrice } from '../core/format';
 import { marketLabel } from '../core/markets';
 import type { FundView, StockView } from '../core/types';
-import { activeTab, openSearchFor, openSettings, type TabKey } from './ui-state';
+import { activeTab, editing, screen, openSearchFor, openSettings, type TabKey } from './ui-state';
 import { dismissedVersion, dismissUpdate, updateState } from '../app/update';
 import { Badge, ChangePill, Dot, Icon, IconButton } from './primitives';
 import { FONT_NUM, FONT_UI, changePalette, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette } from './theme';
@@ -384,20 +386,20 @@ function Quote(props: { value: string; empty?: boolean; change?: number | null; 
   );
 }
 
-const series = signal(new Map<string, Series>());
 const entryKey = (q: FundView | StockView) => 'secid' in q ? q.secid : q.code;
 const listWidth = signal(0);
 
 function Trend(props: { entry: FundView | StockView }) {
+  const data = computed(() => trendFor(props.entry));
   return (
-    <If when={listWidth() >= 345}>
-      <Canvas style={{ width: 54, height: 24, flexShrink: 0, pointerEvents: 'none' }} draw={(ctx, size) => {
+    <View style={{ width: listWidth() < 360 ? 42 : 56, alignItems: 'center', flexShrink: 0, pointerEvents: 'none' }}>
+      <Canvas style={{ width: '100%', height: 24 }} draw={(ctx, size) => {
         const q = props.entry;
-        const points = series().get(entryKey(q))?.values;
+        const points = data()?.values;
         if (!points || points.length < 2) return;
         const low = Math.min(...points), range = Math.max(...points) - low;
         ctx.beginPath();
-        ctx.strokeStyle = changePalette(q.change, config().redUp).color;
+        ctx.strokeStyle = data()?.label === '分时' ? changePalette(q.change, config().redUp).color : palette().gold;
         ctx.lineWidth = 1.7;
         ctx.lineJoin = 'round';
         points.forEach((value, index) => {
@@ -407,7 +409,8 @@ function Trend(props: { entry: FundView | StockView }) {
         });
         ctx.stroke();
       }} />
-    </If>
+      <Text testID={`trend-${entryKey(props.entry)}`} allowFontScaling={false} style={labelStyle(10, palette().meta, 400, 14)}>{data()?.label ?? ''}</Text>
+    </View>
   );
 }
 
@@ -618,6 +621,7 @@ function QuoteList() {
       refreshing={s().refreshing} onRefresh={() => refreshFromPull()} scrollbar={false}>
       <View testID="board-summary" style={{ backgroundColor: palette().surface, backgroundImage: palette().summaryGradient,
         borderRadius: 20, borderWidth: 1, borderColor: palette().surfaceBorder, padding: 14, gap: 10 }}>
+        <ProfitSummary />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={labelStyle(15, palette().ivory, 600)}>{s().captionText}</Text>
           <Text style={labelStyle(12, palette().muted)}>{s().buckets.pending.length ? `${s().buckets.pending.length} 只待更新` : `共 ${s().count} 只`}</Text>
@@ -731,18 +735,6 @@ function FooterStatus() {
 }
 
 export function MainView() {
-  let previous = new Map<string, Series>();
-  effect(() => {
-    const snap = snapshot();
-    const next = new Map<string, Series>();
-    for (const q of [...snap.funds, ...snap.stocks]) {
-      const key = entryKey(q);
-      const sample = sampleSeries(previous.get(key), q);
-      if (sample) next.set(key, sample);
-    }
-    previous = next;
-    series.set(next);
-  });
   const listOpacity = createAnimatedValue(1);
   const listShift = createAnimatedValue(0);
   let firstTab = true;
@@ -854,9 +846,27 @@ export function RowSheet() {
                 <Text allowFontScaling={false} style={s().itemText}>查看详情</Text>
               </Button>
               <Button
+                testID="sheet-position" accessibilityLabel="编辑持仓"
+                onPress={() => {
+                  const t = item();
+                  const q = t.kind === 'fund' ? snapshot().funds.find(f => f.code === t.id) : snapshot().stocks.find(st => st.secid === t.id);
+                  rowMenu.set(null);
+                  if (!q) return showToast('自选项已失效', 'error');
+                  editing.set({ ...q });
+                  screen.set('position');
+                }} style={s().item} hoverStyle={s().itemHover} activeStyle={{ opacity: 0.8 }}>
+                <Icon name="wallet" size={19} color={s().gold} />
+                <Text style={s().itemText}>编辑持仓</Text>
+              </Button>
+              <Button
                 testID="sheet-remove"
                 accessibilityLabel="移出自选"
-                onPress={() => removeFromMenu(item())}
+                onPress={() => {
+                  if (config().positions[`${item().kind}:${item().id}`]) {
+                    rowMenu.set(null);
+                    showToast('请先在编辑持仓中清除持仓', 'error');
+                  } else removeFromMenu(item());
+                }}
                 style={s().item}
                 hoverStyle={s().itemHover}
                 activeStyle={{ opacity: 0.8 }}

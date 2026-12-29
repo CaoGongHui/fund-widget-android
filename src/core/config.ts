@@ -22,6 +22,8 @@ export const DEFAULT_PREFS: Readonly<AppConfig> = Object.freeze({
   compact: false,
   autoLaunch: false,
   theme: 'light',
+  positions: {},
+  hideAmounts: false,
   bounds: null,
 });
 
@@ -40,7 +42,7 @@ function clampNumber(n: unknown, min: number, max: number, fallback: number): nu
 }
 
 export function defaultConfig(): AppConfig {
-  return { ...DEFAULT_PREFS, funds: [...DEFAULT_PREFS.funds], stocks: [...DEFAULT_PREFS.stocks] };
+  return { ...DEFAULT_PREFS, positions: {}, funds: [...DEFAULT_PREFS.funds], stocks: [...DEFAULT_PREFS.stocks] };
 }
 
 /** Normalize user/imported config and correct the pinned item to one still in the lists. */
@@ -49,6 +51,16 @@ export function normalizeConfig(raw: Partial<AppConfig> | Record<string, unknown
   const c: any = { ...DEFAULT_PREFS, ...input };
   c.funds = cleanList(c.funds, FUND_RE);
   c.stocks = cleanList(c.stocks, STOCK_RE);
+  c.hideAmounts = input.hideAmounts === true;
+  c.positions = {};
+  const saved = input.positions;
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    const keys = [...c.funds.map((code: string) => `fund:${code}`), ...c.stocks.map((id: string) => `stock:${id}`)];
+    for (const key of keys) {
+      const units = (saved as Record<string, unknown>)[key];
+      if (typeof units === 'number' && units > 0 && units <= 1e12) c.positions[key] = units;
+    }
+  }
   c.refreshInterval = Math.round(clampNumber(c.refreshInterval, 5, 3600, 30));
   c.etfRatio = clampNumber(c.etfRatio, 0, 1, 0.95);
   c.bigMoveThreshold = clampNumber(c.bigMoveThreshold, 0, 100, 2);

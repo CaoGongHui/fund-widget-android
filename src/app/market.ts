@@ -430,6 +430,11 @@ export class MarketService {
         return cached ? cached : { code, name, known: Boolean(known), ready: false };
       }
       const selfEtf = v.kind === 'etf' && Boolean(src.etf?.self);
+      // Use the same base as pickValuation; a published NAV must never be
+      // compared with itself after it replaces the intraday estimate.
+      const previousNav = v.kind === 'nav' || v.kind === 'last'
+        ? src.nav?.previousNav ?? (src.sina?.time.slice(0, 10) === v.date ? src.sina.lastNav : undefined)
+        : v.kind === 'sina' ? src.sina?.lastNav : src.nav?.nav ?? src.sina?.lastNav;
       const kindLabel = KIND_TEXT[selfEtf ? 'etfSelf' : v.kind] || '';
       const valueText = Number.isFinite(v.value) ? v.value.toFixed(4) : '--';
       const timeText = `${v.date || ''} ${v.time || ''}`.trim();
@@ -440,6 +445,7 @@ export class MarketService {
         ready: true,
         kind: v.kind,
         selfEtf,
+        previousNav,
         value: Number.isFinite(v.value) ? fixSignedZero(v.value) : null,
         change: v.change === null || v.change === undefined || !Number.isFinite(v.change) ? null : fixSignedZero(v.change),
         date: v.date || '',

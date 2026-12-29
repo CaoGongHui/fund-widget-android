@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install nsh CLI 0.11.1
+        run: |
+          curl -fsSL https://github.com/longbridge/nsh/releases/download/v0.11.1/nsh-linux-x86_64.tar.gz -o /tmp/nsh.tar.gz
+          mkdir -p "$HOME/nsh-dist"
+          tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh-dist"
+          NSH_BIN_DIR=$(dirname "$(find "$HOME/nsh-dist" -maxdepth 3 -type f -name nsh | head -1)")
+          echo "$NSH_BIN_DIR" >> "$GITHUB_PATH"
+
+      - name: Type check and core tests
+        run: |
+          nsh check
+          nsh test test/core.test.ts

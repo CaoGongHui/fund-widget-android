@@ -1,0 +1,135 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null || true
+
+      - name: Install build tools (JDK, libclang, Rust targets)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install libclang for QuickJS bindgen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev clang llvm
+          echo "LIBCLANG_PATH=$(llvm-config --libdir)" >> "$GITHUB_ENV"
+
+      - name: Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Resolve Android NDK
+        run: |
+          NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-$ANDROID_HOME/ndk-bundle}}"
+          if [ ! -d "$NDK" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" >/dev/null
+            NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "Using NDK at $NDK"
+          ls "$NDK" | head -5
+
+      - name: Install nsh CLI 0.11.1 and Android runtime
+        run: |
+          curl -fsSL https://github.com/longbridge/nsh/releases/download/v0.11.1/nsh-linux-x86_64.tar.gz -o /tmp/nsh.tar.gz
+          mkdir -p "$HOME/nsh-dist"
+          tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh-dist"
+          NSH_BIN_DIR=$(dirname "$(find "$HOME/nsh-dist" -maxdepth 3 -type f -name nsh | head -1)")
+          echo "$NSH_BIN_DIR" >> "$GITHUB_PATH"
+          "$NSH_BIN_DIR/nsh" --version
+          "$NSH_BIN_DIR/nsh" component add android
+
+      - name: Sync version and build number from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          VER="${TAG#v}"
+          export VER TAG BUILD_NO="$GITHUB_RUN_NUMBER"
+          node -e '
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync("nsh.json", "utf8"));
+            if (j.version !== process.env.VER) {
+              console.error(`nsh.json version ${j.version} does not match tag ${process.env.TAG}`);
+              process.exit(1);
+            }
+            j.build = Number(process.env.BUILD_NO);
+            fs.writeFileSync("nsh.json", JSON.stringify(j, null, 2) + "\n");
+          '
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Prepare signing keys
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          UPDATE_KEY_B64: ${{ secrets.ANDROID_UPDATE_KEY_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$UPDATE_KEY_B64" | base64 -d > "$RUNNER_TEMP/update.secret"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "UPDATE_KEY_PATH=$RUNNER_TEMP/update.secret" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Test core logic
+        run: |
+          nsh check
+          nsh test test/core.test.ts
+
+      - name: Package Android APK (arm64-v8a, trimmed native runtime)
+        run: |
+          nsh package App.tsx --target android --abi arm64-v8a \
+            --keystore "$KEYSTORE_PATH" --key-alias upload --keystore-password "$KEYSTORE_PASSWORD"
+          ls -la .nsh/out/
+
+      - name: Write signed update manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          VER="${VER:-${TAG#v}}"
+          APK=$(ls .nsh/out/*-"$VER"-android-aarch64.apk | head -1)
+          OUT=".nsh/out/FundWidget-${VER}-android-aarch64.apk"
+          if [ "$APK" != "$OUT" ]; then mv "$APK" "$OUT"; fi
+          nsh update-manifest "$OUT" \
+            --notes CHANGES.md \
+            --key "$UPDATE_KEY_PATH" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+            -o .nsh/out
+          cat .nsh/out/latest.json
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          VER="${VER:-${TAG#v}}"
+          gh release create "$TAG" \
+            ".nsh/out/FundWidget-${VER}-android-aarch64.apk" \
+            ".nsh/out/latest.json" \
+            ".nsh/out/latest.json.sig" \
+            --title "自选行情 ${TAG}" \
+            --notes-file CHANGES.md \
+            --target "$GITHUB_SHA"
+
+      - name: Upload APK artifact (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: FundWidget-android
+          path: .nsh/out/*.apk

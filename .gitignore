@@ -1,0 +1,8 @@
+.nsh/
+target/
+release/
+keys/
+*.jks
+*.keystore
+*.secret
+local.properties

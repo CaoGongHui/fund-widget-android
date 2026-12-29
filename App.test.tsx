@@ -1,0 +1,336 @@
+// App-level tests. The "live" ones hit the real public quote endpoints from the
+// headless host, like the desktop widget's tests do. Headless runs use the
+// phone platform, so taps, long presses and Android back behave as on a device.
+import { expect, open, test } from "nsh/test";
+import { defaultConfig } from "./src/core/config";
+import { expectedNavDate } from "./src/core/time";
+
+const APP = "./App.tsx";
+const PHONE = { width: 390, height: 844 };
+
+test("看板加载个人自选，手机布局的触控尺寸与标签切换都正确", async () => {
+  const app = await open(APP, { ...PHONE, network: "live" });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+  expect(app.texts()).toContain("自选行情");
+  expect(app.texts()).toContain("华夏经典混合");
+  expect(app.texts()).toContain("自选基金");
+  expect(app.texts()).toContain("基金 · 6");
+  expect(app.texts()).toContain("股票 · 6");
+  expect(app.texts()).toContain("点按看详情 · 长按可移出");
+  expect(app.accessibility("id:tab-funds")?.selected).toBe(true);
+  expect(app.accessibility("id:tab-stocks")?.selected).toBe(false);
+
+  // Mobile touch targets: 42×42 header buttons, 46-tall tabs, 72-tall rows.
+  const add = app.layout("id:add-btn")!;
+  expect(add.width).toBeGreaterThanOrEqual(42);
+  expect(add.height).toBeGreaterThanOrEqual(42);
+  const tab = app.layout("id:tab-funds")!;
+  expect(tab.height).toBeGreaterThanOrEqual(44);
+  // Sliding underline indicator and animated content container exist.
+  expect(app.shows("id:tab-indicator")).toBe(true);
+  expect(app.shows("id:tab-content")).toBe(true);
+  const ind = app.layout("id:tab-indicator")!;
+  expect(ind.width).toBeGreaterThanOrEqual(20);
+  expect(ind.y).toBeGreaterThan(tab.y);
+  const row = app.layout("id:row-fund-288001")!;
+  expect(row.height).toBeGreaterThanOrEqual(60);
+  expect(row.width).toBeGreaterThanOrEqual(340);
+
+  await app.press("id:tab-stocks");
+  await app.waitFor("id:row-stock-600619", { timeout: 30000 });
+  await app.waitUntil(() => app.texts().includes("海立股份"), { timeout: 20000 });
+  expect(app.texts()).toContain("自选股票");
+  expect(app.accessibility("id:tab-stocks")?.selected).toBe(true);
+  expect(app.accessibility("id:tab-funds")?.selected).toBe(false);
+
+  await app.press("id:tab-funds");
+  await app.waitFor("id:row-fund-288001");
+  expect(app.texts()).toContain("华夏经典混合");
+}, 90000);
+
+test("设置里红涨绿跌、主题、刷新间隔、估值来源即时生效并写入设备存储", async () => {
+  const app = await open(APP, { ...PHONE, network: "live" });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+
+  await app.press("id:settings-btn");
+  await app.waitFor("id:settings-panel");
+  expect(app.shows("id:row-fund-288001")).toBe(false);
+  expect(app.texts()).toContain("设置");
+  expect(app.texts()).toContain("外观");
+  expect(app.texts()).toContain("行情与刷新");
+  expect(app.texts()).toContain("估值来源");
+  expect(app.texts()).toContain("自选管理");
+  expect(app.accessibility("id:pref-redUp")?.checked).toBe("true");
+  expect(app.accessibility("id:pref-useLinkedEtf")?.checked).toBe("true");
+  expect(app.accessibility("id:interval-30")?.checked).toBe("true");
+  expect(app.accessibility("id:theme-dark")?.checked).toBe("true");
+
+  await app.press("id:pref-redUp");
+  await app.waitUntil(() => app.accessibility("id:pref-redUp")?.checked === "false");
+  await app.press("id:pref-useIndexModel");
+  await app.waitUntil(() => app.accessibility("id:pref-useIndexModel")?.checked === "false");
+  await app.press("id:interval-15");
+  await app.waitUntil(() => app.accessibility("id:interval-15")?.checked === "true");
+  expect(app.accessibility("id:interval-30")?.checked).toBe("false");
+
+  await app.press("id:theme-light");
+  await app.waitUntil(() => app.accessibility("id:theme-light")?.checked === "true");
+  expect(app.accessibility("id:theme-dark")?.checked).toBe("false");
+
+  // Android back closes the settings page before leaving the app.
+  await app.back();
+  await app.waitUntil(() => app.shows("id:row-fund-288001") && !app.shows("id:settings-panel"));
+
+  // Config is debounced 60 ms before it is written to nsh Storage.
+  await app.waitUntil(() => {
+    const raw = app.storage()["fundwidget.android.config"];
+    if (!raw) return false;
+    const c = JSON.parse(raw);
+    return c.redUp === false && c.theme === "light" && c.refreshInterval === 15 && c.useIndexModel === false;
+  }, { timeout: 5000 });
+
+  // Reopening the same storage restores the saved preferences.
+  const restored = await open(APP, { ...PHONE, network: "live", storage: app.storage() });
+  await restored.waitFor("id:row-fund-288001", { timeout: 30000 });
+  expect(restored.accessibility("id:tab-funds")?.selected).toBe(true);
+  await restored.press("id:settings-btn");
+  await restored.waitFor("id:settings-panel");
+  expect(restored.accessibility("id:pref-redUp")?.checked).toBe("false");
+  expect(restored.accessibility("id:theme-light")?.checked).toBe("true");
+  expect(restored.accessibility("id:interval-15")?.checked).toBe("true");
+}, 150000);
+
+test("长按列表行打开操作面板：先看详情、再移出自选；取消与返回键都能关闭", async () => {
+  const app = await open(APP, { ...PHONE, network: "live" });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+
+  await app.longPress("id:row-fund-288001");
+  await app.waitFor("id:row-sheet");
+  expect(app.texts()).toContain("华夏经典混合");
+  expect(app.texts()).toContain("基金 · 288001");
+  expect(app.texts()).toContain("查看详情");
+  expect(app.texts()).toContain("移出自选");
+  expect(app.shows("id:sheet-open")).toBe(true);
+  expect(app.shows("id:sheet-remove")).toBe(true);
+
+  await app.press("id:sheet-cancel");
+  await app.waitUntil(() => !app.shows("id:row-sheet"));
+  expect(app.texts()).not.toContain("移出自选");
+
+  // Tapping inside the sheet (its blank header area) keeps it open; tapping
+  // the dimmed blank area above it closes it.
+  await app.longPress("id:row-fund-288001");
+  await app.waitFor("id:row-sheet");
+  await app.press("id:row-sheet", { position: { x: 180, y: 40 } });
+  await app.wait(200);
+  expect(app.shows("id:row-sheet")).toBe(true);
+  await app.press("id:sheet-backdrop", { position: { x: 120, y: 60 } });
+  await app.waitUntil(() => !app.shows("id:row-sheet"));
+
+  await app.longPress("id:row-fund-288001");
+  await app.waitFor("id:row-sheet");
+  await app.press("id:sheet-remove");
+  await app.waitUntil(() => !app.shows("id:row-fund-288001") && app.shows("id:row-fund-008163"));
+  expect(app.texts()).toContain("基金 · 5");
+  await app.waitUntil(() => app.texts().includes("已移除「华夏经典混合」"));
+  await app.waitUntil(() => {
+    const raw = app.storage()["fundwidget.android.config"];
+    return Boolean(raw) && !JSON.parse(raw).funds.includes("288001");
+  }, { timeout: 5000 });
+
+  // Stock row sheet shows market and code.
+  await app.press("id:tab-stocks");
+  await app.waitFor("id:row-stock-600619");
+  await app.longPress("id:row-stock-600619");
+  await app.waitFor("id:row-sheet");
+  expect(app.texts()).toContain("海立股份");
+  expect(app.texts()).toContain("股票 · A股 600619");
+  await app.back();
+  await app.waitUntil(() => !app.shows("id:row-sheet"));
+  expect(app.shows("id:row-stock-600619")).toBe(true);
+}, 150000);
+
+test("搜索页添加股票，返回后出现在自选股票列表且计数加一", async () => {
+  const app = await open(APP, { ...PHONE, network: "live" });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+  await app.press("id:tab-stocks");
+  await app.waitFor("id:row-stock-600619");
+  await app.press("id:add-btn");
+  await app.waitFor("id:search-panel");
+  expect(app.texts()).toContain("搜索股票");
+  await app.type("id:search-input", "茅台");
+  await app.waitFor("text:贵州茅台", { timeout: 15000 });
+  await app.press("text:贵州茅台");
+  await app.waitUntil(() => app.texts().filter((t) => t === "已添加").length >= 1, { timeout: 15000 });
+  await app.back();
+  await app.waitFor("id:row-stock-600519", { timeout: 20000 });
+  await app.waitUntil(() => app.texts().includes("贵州茅台"), { timeout: 20000 });
+  expect(app.texts()).toContain("股票 · 7");
+  expect(app.texts()).toContain("贵州茅台");
+}, 150000);
+
+test("底部刷新按钮触发一次完整刷新，状态栏显示更新时间和倒计时", async () => {
+  const app = await open(APP, { ...PHONE, network: "live" });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("更新于 ")), { timeout: 15000 });
+  const before = app.texts().join("|");
+  await app.press("id:refresh-btn");
+  await app.wait(600);
+  await app.waitUntil(() => {
+    const text = app.texts().join("|");
+    return text.includes("更新于 ") && app.shows("id:row-fund-288001");
+  }, { timeout: 15000 });
+  expect(app.texts().some((t) => t.includes("秒后刷新") || t.includes("即将刷新") || t.includes("休市不自动刷新") || t.includes("等待晚间净值"))).toBe(true);
+  expect(app.texts().join("|")).not.toBe("");
+  expect(before).toContain("自选行情");
+}, 90000);
+
+test("暖启动先用上次行情点亮看板，并跳过当期官方净值请求", async () => {
+  const cfg = defaultConfig();
+  const navToday = expectedNavDate(new Date());
+  const nav: Record<string, { date: string; nav: number; growth: number }> = {};
+  for (const code of cfg.funds) nav[code] = { date: navToday, nav: 2.5, growth: 0.1 };
+  nav["288001"] = { date: navToday, nav: 2.5066, growth: -0.13 };
+  const etfLinks: Record<string, string | null> = {};
+  for (const code of cfg.funds) etfLinks[code] = null;
+  const storage = {
+    "fundwidget.android.config": JSON.stringify(cfg),
+    "fundwidget.android.cache": JSON.stringify({ etfLinks, fundNames: { "288001": "华夏经典混合" }, proxyModels: {}, nav }),
+    "fundwidget.android.snapshot": JSON.stringify({
+      updatedAt: 1767000000000,
+      funds: [{ code: "288001", name: "华夏经典混合", known: true, ready: true, kind: "sina", value: 2.5066, change: -0.13, date: "2026-12-22", time: "15:00:00", badge: "估 15:00" }],
+      stocks: [],
+    }),
+  };
+  const t0 = Date.now();
+  // Every request hangs for 8 s: whatever shows up quickly comes from the device cache.
+  const app = await open(APP, { ...PHONE, storage, network: { "*": { status: 500, delay: 8000 } } });
+  await app.waitFor("id:row-fund-288001", { timeout: 3000 });
+  const elapsed = Date.now() - t0;
+  expect(elapsed < 1500).toBe(true);
+  // The cached quote is painted before any network answer.
+  expect(app.texts()).toContain("2.5066");
+  expect(app.texts()).toContain("-0.13%");
+  expect(app.texts()).toContain("华夏经典混合");
+  // Official NAV for the latest expected trading day is already cached: no lsjz requests.
+  const navCalls = app.requests().filter((r) => r.url.includes("f10/lsjz"));
+  expect(navCalls.length).toBe(0);
+  console.log("WARM_START_MS", elapsed);
+}, 30000);
+
+test("仅交易时段自动刷新：休市时不发请求、状态条显示已暂停；关掉开关后恢复定时刷新", async () => {
+  const cfg = defaultConfig();
+  const monday = new Date("2026-12-28T06:00:00Z"); // Monday 14:00 Beijing: open
+  const saturday = new Date("2026-12-26T04:00:00Z"); // Saturday 12:00 Beijing: closed
+  const navDate = expectedNavDate(saturday);
+  const nav: Record<string, { date: string; nav: number; growth: number }> = {};
+  const etfLinks: Record<string, string | null> = {};
+  for (const code of cfg.funds) { nav[code] = { date: navDate, nav: 2.5, growth: 0.1 }; etfLinks[code] = null; }
+  // ETFs are exchange-listed; a cached null link still means "inspect its own price".
+  const storage = {
+    "fundwidget.android.config": JSON.stringify(cfg),
+    "fundwidget.android.cache": JSON.stringify({ etfLinks, fundNames: {}, proxyModels: {}, nav }),
+  };
+  const secids: string[] = [];
+  const network = {
+    "*": (req: { url: string }) => {
+      if (req.url.includes("hq.sinajs.cn")) {
+        return { body: 'var hq_str_fu_288001="华夏经典混合,14:00:00,2.50,2.50,0,0,0.10,2026-12-25,0,0";' };
+      }
+      if (req.url.includes("push2.eastmoney.com/api/qt/ulist.np")) {
+        const m = req.url.match(/secids=([^&]+)/);
+        if (m) for (const x of m[1].split(",")) secids.push(x);
+        return { body: { data: { diff: [] } } };
+      }
+      return { status: 500, body: "" };
+    },
+  };
+  const app = await open(APP, { ...PHONE, storage, network, clock: { time: saturday } });
+  await app.waitFor("id:row-fund-288001", { timeout: 10000 });
+  // Startup refresh ran once, and the strip says auto refresh is paused.
+  await app.waitUntil(() => app.texts().some((t) => t.includes("休市不自动刷新")), { timeout: 5000 });
+  const afterStart = app.requests().length;
+  expect(afterStart).toBeGreaterThan(0);
+  await app.clock!.runFor(65000);
+  expect(app.requests().length).toBe(afterStart);
+  // Live header clock still advances while paused.
+  expect(app.texts().some((t) => t.includes("休市"))).toBe(true);
+
+  // Turning the setting off lets the timer reach the network while closed.
+  await app.press("id:settings-btn");
+  await app.waitFor("id:settings-panel");
+  await app.press("id:pref-onlyTrading");
+  await app.waitUntil(() => app.accessibility("id:pref-onlyTrading")?.checked === "false");
+  await app.back();
+  await app.waitUntil(() => app.shows("id:row-fund-288001"));
+  await app.clock!.runFor(35000);
+  expect(app.requests().length).toBeGreaterThan(afterStart);
+
+  // On a trading day at 14:00 Beijing the same timer refreshes and counts down.
+  const live = await open(APP, { ...PHONE, storage, network, clock: { time: monday } });
+  await live.waitFor("id:row-fund-288001", { timeout: 10000 });
+  await live.waitUntil(() => live.texts().some((t) => t.includes("秒后刷新") || t.includes("即将刷新")), { timeout: 5000 });
+  const before = live.requests().length;
+  await live.clock!.runFor(35000);
+  expect(live.requests().length).toBeGreaterThan(before);
+}, 60000);
+
+test("应用内更新：启动后静默发现新版本，横幅进设置页，一键下载并调起安装器", async () => {
+  let downloaded = 0;
+  let installed = 0;
+  const updater = {
+    checkForUpdate: () => ({
+      version: "9.9.9",
+      notes: "修复若干问题，优化启动速度",
+      url: "https://github.com/CaoGongHui/fund-widget-android/releases/download/v9.9.9/FundWidget-9.9.9-android-aarch64.apk",
+      canInstall: true,
+      shell: false,
+    }),
+    downloadUpdate: (cb?: (p: { received: number; total?: number }) => void) => {
+      if (cb) { cb({ received: 5, total: 10 }); cb({ received: 10, total: 10 }); }
+      downloaded += 1;
+      return undefined;
+    },
+    installAndRestart: () => { installed += 1; return undefined; },
+  };
+  const app = await open(APP, { ...PHONE, network: "live", modules: { "nsh/updater": updater } });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+  // Quiet check 1.2 s after launch.
+  await app.waitFor("id:update-banner", { timeout: 8000 });
+  expect(app.texts()).toContain("发现新版本 v9.9.9");
+  expect(app.texts()).toContain("去更新 ›");
+
+  // Banner leads to the settings page where the update can be installed.
+  await app.press("id:update-banner");
+  await app.waitFor("id:settings-panel");
+  await app.waitUntil(() => app.shows("id:install-update-btn"), { timeout: 5000 });
+  expect(app.texts()).toContain("关于与更新");
+  expect(app.texts()).toContain("当前版本");
+  expect(app.texts()).toContain("发现新版本 v9.9.9");
+  expect(app.texts()).toContain("修复若干问题，优化启动速度");
+  expect(app.texts()).toContain("下载并安装 v9.9.9");
+  await app.press("id:install-update-btn");
+  await app.waitUntil(() => app.texts().some((t) => t.includes("已打开系统安装器")), { timeout: 5000 });
+  expect(downloaded).toBe(1);
+  expect(installed).toBe(1);
+
+  // A dismissed banner stays hidden for the rest of the session.
+  const app2 = await open(APP, { ...PHONE, network: "live", modules: { "nsh/updater": updater } });
+  await app2.waitFor("id:row-fund-288001", { timeout: 30000 });
+  await app2.waitFor("id:update-banner", { timeout: 8000 });
+  await app2.press("id:update-dismiss");
+  await app2.waitUntil(() => !app2.shows("id:update-banner"));
+}, 60000);
+
+test("手动检查更新：源返回无更新时提示已是最新版本", async () => {
+  const app = await open(APP, {
+    ...PHONE,
+    network: "live",
+    modules: { "nsh/updater": { checkForUpdate: () => null } },
+  });
+  await app.waitFor("id:row-fund-288001", { timeout: 30000 });
+  await app.press("id:settings-btn");
+  await app.waitFor("id:settings-panel");
+  await app.press("id:check-update-btn");
+  await app.waitUntil(() => app.texts().some((t) => t.includes("已是最新版本 v1.0.2")), { timeout: 5000 });
+}, 60000);

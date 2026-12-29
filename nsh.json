@@ -1,0 +1,35 @@
+{
+  "name": "自选行情",
+  "id": "dev.fundwidget.android",
+  "version": "1.0.2",
+  "build": 3,
+  "entry": "App.tsx",
+  "icon": "assets/icon.png",
+  "appearance": "dark",
+  "statusBar": {
+    "foreground": "auto"
+  },
+  "updater": {
+    "github": "CaoGongHui/fund-widget-android",
+    "publicKey": "Vv3Bf0k5CJr/QhZw2Nd63p9Dp+9CHVvTYSElg8XndPQ="
+  },
+  "android": {
+    "screenOrientation": "portrait",
+    "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"]
+  },
+  "capabilities": {
+    "network": {
+      "hosts": [
+        "*.eastmoney.com",
+        "hq.sinajs.cn",
+        "*.sinajs.cn",
+        "qt.gtimg.cn",
+        "*.gtimg.cn",
+        "github.com",
+        "*.githubusercontent.com"
+      ]
+    },
+    "openUrl": { "schemes": ["https"] },
+    "statusBar": true
+  }
+}

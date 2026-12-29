@@ -1,8 +1,8 @@
 {
   "name": "自选行情",
   "id": "dev.fundwidget.android",
-  "version": "1.0.2",
-  "build": 3,
+  "version": "1.0.3",
+  "build": 1000003,
   "entry": "App.tsx",
   "icon": "assets/icon.png",
   "appearance": "dark",
@@ -15,7 +15,9 @@
   },
   "android": {
     "screenOrientation": "portrait",
-    "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"]
+    "permissions": [
+      "android.permission.REQUEST_INSTALL_PACKAGES"
+    ]
   },
   "capabilities": {
     "network": {
@@ -29,7 +31,11 @@
         "*.githubusercontent.com"
       ]
     },
-    "openUrl": { "schemes": ["https"] },
+    "openUrl": {
+      "schemes": [
+        "https"
+      ]
+    },
     "statusBar": true
   }
 }

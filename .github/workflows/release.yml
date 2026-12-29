@@ -62,7 +62,7 @@ jobs:
         run: |
           TAG="$GITHUB_REF_NAME"
           VER="${TAG#v}"
-          export VER TAG BUILD_NO="$GITHUB_RUN_NUMBER"
+          export VER TAG
           node -e '
             const fs = require("fs");
             const j = JSON.parse(fs.readFileSync("nsh.json", "utf8"));
@@ -70,7 +70,10 @@ jobs:
               console.error(`nsh.json version ${j.version} does not match tag ${process.env.TAG}`);
               process.exit(1);
             }
-            j.build = Number(process.env.BUILD_NO);
+            // Monotonic versionCode derived from the semver tag: 1.2.3 -> 1002003.
+            const m = process.env.VER.match(/^(\d+)\.(\d+)\.(\d+)$/);
+            if (!m) { console.error("tag must be vMAJOR.MINOR.PATCH"); process.exit(1); }
+            j.build = Number(m[1]) * 1000000 + Number(m[2]) * 1000 + Number(m[3]);
             fs.writeFileSync("nsh.json", JSON.stringify(j, null, 2) + "\n");
           '
           echo "VER=$VER" >> "$GITHUB_ENV"

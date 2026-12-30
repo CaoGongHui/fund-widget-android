@@ -4,7 +4,9 @@
 import { Image, Text, View, computed } from 'nsh';
 import type { StyleProp, ViewStyle, ImageStyle } from 'nsh';
 import { Button } from 'nsh/base';
-import { FONT_UI, ICON_STYLE, changePalette, ink, numStyle, palette } from './theme';
+import { DeltaBadge } from 'fin-ui';
+import { direction, isBigMove, isNum } from '../core/format';
+import { FONT_UI, ICON_STYLE, directionColor, ink, priceConvention, palette } from './theme';
 import { ICONS, type IconName } from './icons';
 
 export function Icon(props: { name: IconName; size?: number; color?: string; style?: StyleProp<ImageStyle> }) {
@@ -102,32 +104,14 @@ export function Badge(props: { text: string; tone?: BadgeTone; style?: StyleProp
   );
 }
 
-export function ChangePill(props: { change: number | null | undefined; redUp: boolean; threshold?: number; compact?: boolean }) {
-  const s = computed(() => {
-    const p = changePalette(props.change, props.redUp, props.threshold);
-    return {
-      ...p,
-      view: {
-        height: props.compact ? 21 : 23,
-        paddingHorizontal: 7,
-        borderRadius: 8,
-        flexDirection: 'row' as const,
-        alignItems: 'center' as const,
-        justifyContent: 'flex-end' as const,
-        gap: 2.5,
-        backgroundColor: p.bg,
-      } as ViewStyle,
-      triangle: (p.down ? 'triDown' : 'triUp') as IconName,
-      fontSize: props.compact ? 12.5 : 13,
-    };
-  });
+export function ChangePill(props: { change: number | null | undefined; threshold?: number }) {
+  const value = computed(() => isNum(props.change) ? Number(props.change.toFixed(2)) : undefined);
   return (
-    <View style={s().view}>
-      {s().dir !== 'flat' ? <Image src={ICONS[s().triangle]} style={ICON_STYLE(8, s().color)} /> : null}
-      {s().big ? <Image src={ICONS[s().triangle]} style={[ICON_STYLE(8, s().color), { marginLeft: -4 }]} /> : null}
-      <Text allowFontScaling={false} style={{ ...numStyle(s().fontSize, 600, s().color), lineHeight: 18 }}>
-        {s().label}
-      </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <If when={isBigMove(props.change, props.threshold)}><Dot size={5} color={directionColor(direction(value()))} /></If>
+      <If when={value() !== undefined} else={<Text style={{ color: palette().muted, fontSize: 12 }}>--</Text>}>
+        <DeltaBadge value={value()} locale="zh-Hans" convention={priceConvention()} />
+      </If>
     </View>
   );
 }

@@ -3,7 +3,7 @@
 // widget; the shell is designed for a phone: full-screen pages, a top bar,
 // underline tabs, a full-bleed list with pull-to-refresh and a long-press
 // action sheet instead of desktop chrome.
-import { mount, computed, effect, keyboardFrame, lifecycle, safeArea, setColorScheme, Text, View } from 'nsh';
+import { mount, computed, effect, keyboardFrame, lifecycle, safeArea, setColorScheme, setTheme, Text, View } from 'nsh';
 import { BackHandler } from 'nsh/mobile';
 import { bootstrap, refreshOnForeground, savePosition } from './src/app/actions';
 import { startTrends } from './src/app/trends';
@@ -14,7 +14,7 @@ import { activeTab, closeOverlay, editing, screen } from './src/ui/ui-state';
 import { MainView, RowSheet, closeFilters } from './src/ui/MainView';
 import { SearchPanel } from './src/ui/SearchPanel';
 import { SettingsPanel } from './src/ui/SettingsPanel';
-import { dangerTint, goldAlpha, labelStyle, pageStyle, palette, successTint } from './src/ui/theme';
+import { dangerTint, financeTheme, goldAlpha, labelStyle, pageStyle, palette, successTint } from './src/ui/theme';
 
 function ToastView() {
   const t = computed(() => {
@@ -49,6 +49,7 @@ function ToastView() {
 }
 
 function Shell() {
+  setTheme(financeTheme);
   startTrends();
   let initialTabDone = false;
   const insets = computed(() => {

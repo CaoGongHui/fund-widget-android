@@ -2,9 +2,10 @@
 // accent tokens shared by the board, search, settings and update controls.
 // Fonts are Android's own families: system sans for text, the same face with
 // tabular figures for numbers.
-import type { ViewStyle, TextStyle, ImageStyle } from 'nsh';
+import type { ViewStyle, TextStyle, ImageStyle, Theme } from 'nsh';
 import { config } from '../app/state';
-import { direction, type ChangeDirection } from '../core/format';
+import type { ChangeDirection } from '../core/format';
+import type { PriceConvention } from 'fin-ui';
 
 export const FONT_UI = 'sans-serif';
 export const FONT_NUM = 'sans-serif';
@@ -261,38 +262,19 @@ export const dialogStyle = (): ViewStyle => {
   };
 };
 
-export interface ChangePalette {
-  dir: ChangeDirection;
-  color: string;
-  bg: string;
-  label: string;
-  down: boolean;
-  big: boolean;
-}
-
-export function changePalette(change: number | null | undefined, redUp: boolean, threshold = 2): ChangePalette {
-  const p = palette();
-  const dir = direction(change);
-  const big = dir !== 'flat' && change !== null && change !== undefined && Math.abs(Number(change)) >= Number(threshold ?? 2);
-  if (dir === 'flat') return { dir, color: p.flat, bg: ink(0.055), label: formatChange(change), down: false, big: false };
-  const positive = dir === 'positive';
-  const useRed = positive === redUp;
-  const color = useRed ? p.up : p.down;
+// fin-ui defines price-up as green; the convention prop swaps it for red-up markets.
+function financeTokens(p: Palette) {
   return {
-    dir,
-    color,
-    bg: useRed ? dangerTint(0.11) : successTint(0.105),
-    label: formatChange(change),
-    down: dir === 'negative',
-    big,
+    'price-up': p.down, 'price-down': p.up, foreground: p.ivory,
+    'muted-foreground': p.muted, border: p.isLight ? '#d0e1f4' : '#384e69',
+    'chart-1': p.gold, muted: p.isLight ? '#e1edf9' : '#233952',
   };
 }
-
-function formatChange(change: number | null | undefined): string {
-  if (change === null || change === undefined || !Number.isFinite(Number(change))) return '--';
-  let value = Number(change);
-  if (Math.abs(value) < 0.005) value = 0;
-  return `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
+export const financeTheme: Theme = { cssVars: { light: financeTokens(LIGHT), dark: financeTokens(DARK) } };
+export const priceConvention = (): PriceConvention => config().redUp ? 'red_up' : 'green_up';
+export function directionColor(dir: ChangeDirection) {
+  const p = palette();
+  return dir === 'flat' ? p.flat : (dir === 'positive') === config().redUp ? p.up : p.down;
 }
 
 export const labelStyle = (size: number, color: string, weight: number = 400, lineHeight?: number): TextStyle => ({

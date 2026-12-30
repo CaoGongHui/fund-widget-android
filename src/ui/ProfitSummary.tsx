@@ -2,10 +2,10 @@ import { computed, Text, View } from 'nsh';
 import { updateConfig } from '../app/actions';
 import { clock, config, snapshot } from '../app/state';
 import { summarize } from '../core/profit';
-import { formatPercent } from '../core/format';
+import { DeltaBadge, LedgerFigures, WeightBar } from 'fin-ui';
 import { activeTab } from './ui-state';
 import { IconButton } from './primitives';
-import { changePalette, labelStyle, numStyle, palette } from './theme';
+import { labelStyle, priceConvention, palette } from './theme';
 
 function amount(value: number | null, signed = false) {
   if (config().hideAmounts) return '••••••';
@@ -32,15 +32,22 @@ export function ProfitSummary() {
         <Text style={labelStyle(13, palette().muted, 400, 20)}>长按自选项，按金额或{activeTab() === 'funds' ? '份额' : '股数'}录入持仓</Text>
       </If>
       <Each of={totals()} key={(t) => t.currency}>{(t) => (
-        <View style={{ gap: 3, marginBottom: 5 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <Text style={labelStyle(13, palette().section, 600)}>{t().currency}</Text>
-            <Text testID={`profit-${t().currency}`} style={numStyle(24, 700, hidden() ? palette().gold : changePalette(t().profit, config().redUp).color)}>{amount(t().profit, true)}</Text>
+        <View testID={`profit-${t().currency}`} style={{ gap: 8, marginBottom: 5 }}>
+          <LedgerFigures locale="zh-Hans" items={[
+            { label: `损益 · ${t().currency}`, value: amount(t().profit, true) },
+            { label: `参考市值 · ${t().currency}`, value: amount(t().value) },
+          ]} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={labelStyle(12.5, palette().section, 400, 19)}>{t().covered === t().count ? `持仓 ${t().count} 只` : `收益已计 ${t().covered}/${t().count} 只`}</Text>
             <If when={!hidden() && t().rate != null}>
-              <Text style={numStyle(14, 600, changePalette(t().rate, config().redUp).color)}>{formatPercent(t().rate)}</Text>
+              <DeltaBadge value={Number(t().rate!.toFixed(2))} locale="zh-Hans" convention={priceConvention()} />
             </If>
           </View>
-          <Text style={labelStyle(12.5, palette().section, 400, 19)}>参考市值 {amount(t().value)} · {t().covered === t().count ? `持仓 ${t().count} 只` : `收益已计 ${t().covered}/${t().count} 只`}</Text>
+          <If when={t().covered < t().count}>
+            <View style={{ flexDirection: 'row' }}>
+              <WeightBar percent={100 * t().covered / t().count} />
+            </View>
+          </If>
         </View>
       )}</Each>
     </View>

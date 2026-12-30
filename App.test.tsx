@@ -8,6 +8,28 @@ import { expectedNavDate } from "./src/core/time";
 const APP = "./App.tsx";
 const PHONE = { width: 390, height: 844 };
 
+test('fin-ui 股票分时与部分持仓：缺价不记为零，隐私模式不泄露收益', async () => {
+  const now = new Date('2026-12-28T06:00:00Z');
+  const cfg = { ...defaultConfig(), theme: 'dark', redUp: false, funds: [], stocks: ['1.600619', '1.600519'],
+    positions: { 'stock:1.600619': 20, 'stock:1.600519': 10 } };
+  const app = await open(APP, { ...PHONE, clock: { time: now }, network: { '*': { status: 500, delay: 8000 } }, storage: {
+    'fundwidget.android.config': JSON.stringify(cfg),
+    'fundwidget.android.snapshot': JSON.stringify({ updatedAt: now.getTime(), funds: [], stocks: [
+      { secid: '1.600619', code: '600619', market: 'A股', name: '海立股份', ready: true, price: 10, changeAmt: -1, change: -9.090909, date: '2026-12-28', time: '14:00:00' },
+    ] }),
+    'fundwidget.android.trends.v1': JSON.stringify({ history: { '1.600619': { date: '2026-12-28', values: [11, 10.2, 10.5, 10] } } }),
+  } });
+  await app.waitFor('id:row-stock-600619');
+  await app.waitUntil(() => app.texts().includes('分时'));
+  expect(app.texts()).toContain('海立股份');
+  expect(app.texts()).toContain('▼ −9.09%');
+  expect(app.texts()).toContain('收益已计 1/2 只');
+  expect(app.texts()).toContain('-20.00');
+  await app.press('id:privacy-toggle');
+  expect(app.texts()).not.toContain('-20.00');
+  expect(app.texts()).toContain('▼ −9.09%');
+});
+
 test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓存', async () => {
   const key = 'fundwidget.android.config';
   const storage = {
@@ -30,6 +52,9 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
   await app.press('id:position-save');
   await app.waitFor('id:profit-CNY');
   expect(app.texts()).toContain('+10.00');
+  expect(app.texts()).toContain('参考市值 · CNY');
+  expect(app.texts()).toContain('250.00');
+  expect(app.texts()).toContain('▲ +4.17%');
   await app.press('id:tab-stocks');
   await app.longPress('id:row-stock-600619');
   await app.press('id:sheet-position');
@@ -44,6 +69,8 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
   const resumed = await open(APP, { ...options, storage: app.storage() });
   await resumed.waitFor('id:profit-CNY');
   expect(resumed.texts()).not.toContain('+10.00');
+  expect(resumed.texts()).not.toContain('250.00');
+  expect(resumed.texts()).toContain('••••••');
   await resumed.press('id:privacy-toggle');
   expect(resumed.texts()).toContain('+10.00');
   await resumed.longPress('id:row-fund-288001');
@@ -268,7 +295,7 @@ test("暖启动先用上次行情点亮看板，并跳过当期官方净值请�
   expect(elapsed < 1500).toBe(true);
   // The cached quote is painted before any network answer.
   expect(app.texts()).toContain("2.5066");
-  expect(app.texts()).toContain("-0.13%");
+  expect(app.texts()).toContain("▼ −0.13%");
   expect(app.texts()).toContain("华夏经典混合");
   // Official NAV for the latest expected trading day is already cached: no lsjz requests.
   const navCalls = app.requests().filter((r) => r.url.includes("f10/lsjz"));

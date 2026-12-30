@@ -11,6 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native module build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
+
       - name: Install nsh CLI 0.11.1
         run: |
           curl -fsSL https://github.com/longbridge/nsh/releases/download/v0.11.1/nsh-linux-x86_64.tar.gz -o /tmp/nsh.tar.gz

@@ -33,7 +33,7 @@
 | 近 N 期 | 普通基金采样不足时使用的历史单位净值，最多 20 期，不是当日分时 |
 | 月-日 | 分时数据与当前报价日期不一致，标注缓存行情日期 |
 
-走势会缓存在本机。没有足够的有效数据时不画线，图表请求失败不影响主行情。
+走势会缓存在本机。没有足够的有效数据时不画线，图表请求失败不影响主行情。曲线颜色比较区间首尾，右侧涨跌幅则以行情源的基准价为准，两者可能不同。
 
 <details>
 <summary>旧版实机截图（v1.0.3，仅供参考）</summary>
@@ -95,7 +95,9 @@
 
 ## 开发
 
-使用 [nsh](https://nsh.dev) **0.11.1**。打包需要 Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21，配置好 `ANDROID_HOME` 和 `JAVA_HOME`。设备或模拟器只在安装运行时需要。裁剪版运行时另需 Rust（`aarch64-linux-android`）、Android NDK 和 libclang；**缺少这些工具时 nsh 会静默回退到约 24 MB 的全功能运行时，Release 工作流会检测并拒绝发布这个大包。**
+使用 [nsh](https://nsh.dev) **0.11.1** 和 [fin-ui](https://github.com/aimpact-inc/fin-ui) **0.11.0**（Apache-2.0）。`Sparkline` 绘制行情走势，`DeltaBadge` 显示涨跌幅和收益率，`LedgerFigures` 展示各币种的损益与参考市值，`WeightBar` 显示数据不完整时的收益覆盖比例。持仓计算和行情缓存仍由应用负责。
+
+`fin-ui` 是 Rust 原生模块。请提交 `nsh.lock`，开发和测试需 Rust stable、宿主链接器和 libclang，首次构建会编译本地测试宿主。Android 打包还需 `rustup target add aarch64-linux-android`、Android NDK、Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21。配置 `ANDROID_HOME` 和 `JAVA_HOME`，独立安装的 NDK 和 libclang 分别指定 `ANDROID_NDK_HOME` 和 `LIBCLANG_PATH`。Windows 建议选择装有 Android target 的 MSVC 工具链。通用预构建运行时不包含 fin-ui，不能替代本项目的原生构建。
 
 ```sh
 nsh check                  # 类型检查
@@ -132,3 +134,4 @@ docs/                   旧版实机截图
 - 行情来自公开接口，估值与最终净值可能有偏差，仅供参考；接口延迟由网络环境决定。
 - 调试包与正式包签名不同，不能直接覆盖安装。请优先使用同签名安装包，避免卸载导致本地持仓丢失。
 - 界面使用 [Lucide](https://lucide.dev/) 图标，见[图标许可证](assets/icons/LICENSE.lucide)。
+- 金融组件：[fin-ui 许可证](third-party/fin-ui/LICENSE) · [版权声明](third-party/fin-ui/NOTICE)。

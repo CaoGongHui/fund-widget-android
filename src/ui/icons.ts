@@ -1,6 +1,5 @@
 // Imported SVGs are ImageAssets; tintColor recolors these monochrome templates.
 // Lucide ba5f43cc2e64b851946d0b6bb97c6e81fb0ab74a (assets/icons/LICENSE.lucide).
-// The two filled quote markers are the app's original assets.
 import bookmarkPlus from '../../assets/icons/bookmark-plus.svg';
 // Additional Lucide assets from lucide-static 1.96.0.
 import eye from '../../assets/icons/eye.svg';
@@ -19,8 +18,6 @@ import plus from '../../assets/icons/plus.svg';
 import sliders from '../../assets/icons/sliders.svg';
 import refresh from '../../assets/icons/refresh.svg';
 import check from '../../assets/icons/check.svg';
-import triUp from '../../assets/icons/tri-up.svg';
-import triDown from '../../assets/icons/tri-down.svg';
 
 export const ICONS = {
   eye, eyeOff, wallet,
@@ -38,7 +35,5 @@ export const ICONS = {
   sliders,
   refresh,
   check,
-  triUp,
-  triDown,
 };
 export type IconName = keyof typeof ICONS;

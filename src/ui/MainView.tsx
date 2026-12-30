@@ -1,5 +1,6 @@
 // The board keeps market data independent of the selected tab and filter.
-import { Canvas, Scroll, Text, View, computed, effect, signal, createAnimatedValue } from 'nsh';
+import { Scroll, Text, View, computed, effect, signal, createAnimatedValue } from 'nsh';
+import { Sparkline } from 'fin-ui';
 import { groups, groupNames, splitQuotes, type Group } from '../core/board';
 import { trendFor } from '../app/trends';
 import { ProfitSummary } from './ProfitSummary';
@@ -14,7 +15,7 @@ import type { FundView, StockView } from '../core/types';
 import { activeTab, editing, screen, openSearchFor, openSettings, type TabKey } from './ui-state';
 import { dismissedVersion, dismissUpdate, updateState } from '../app/update';
 import { Badge, ChangePill, Dot, Icon, IconButton } from './primitives';
-import { FONT_NUM, FONT_UI, changePalette, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette } from './theme';
+import { FONT_NUM, FONT_UI, directionColor, priceConvention, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette } from './theme';
 
 const ROW_HEIGHT = 66;
 const PAGE_PAD = 16;
@@ -369,19 +370,18 @@ function rowInteraction() {
   };
 }
 
-function Quote(props: { value: string; empty?: boolean; change?: number | null; redUp?: boolean; threshold?: number; showChange: boolean }) {
+function Quote(props: { value: string; empty?: boolean; change?: number | null; threshold?: number; showChange: boolean }) {
   const s = computed(() => {
     const p = palette();
     return {
       valueColor: props.empty ? p.valueEmpty : p.value,
-      redUp: props.redUp ?? true,
       threshold: props.threshold ?? 2,
     };
   });
   return (
     <View style={{ flexShrink: 0, minWidth: 81, alignItems: 'flex-end', gap: 2 }}>
       <Text allowFontScaling={false} style={{ ...numStyle(18, 600, s().valueColor), lineHeight: 23 }}>{props.value}</Text>
-      {props.showChange ? <ChangePill compact change={props.change} redUp={s().redUp} threshold={s().threshold} /> : null}
+      {props.showChange ? <ChangePill change={props.change} threshold={s().threshold} /> : null}
     </View>
   );
 }
@@ -393,22 +393,10 @@ function Trend(props: { entry: FundView | StockView }) {
   const data = computed(() => trendFor(props.entry));
   return (
     <View style={{ width: listWidth() < 360 ? 42 : 56, alignItems: 'center', flexShrink: 0, pointerEvents: 'none' }}>
-      <Canvas style={{ width: '100%', height: 24 }} draw={(ctx, size) => {
-        const q = props.entry;
-        const points = data()?.values;
-        if (!points || points.length < 2) return;
-        const low = Math.min(...points), range = Math.max(...points) - low;
-        ctx.beginPath();
-        ctx.strokeStyle = data()?.label === '分时' ? changePalette(q.change, config().redUp).color : palette().gold;
-        ctx.lineWidth = 1.7;
-        ctx.lineJoin = 'round';
-        points.forEach((value, index) => {
-          const x = 1 + index * (size.width - 2) / (points.length - 1);
-          const y = range ? 3 + (1 - (value - low) / range) * (size.height - 6) : size.height / 2;
-          if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
-        ctx.stroke();
-      }} />
+      <If when={data()}>{(trend) => (
+        <Sparkline class={listWidth() < 360 ? 'w-10 h-6' : 'w-14 h-6'} area values={trend().values}
+          locale="zh-Hans" convention={priceConvention()} />
+      )}</If>
       <Text testID={`trend-${entryKey(props.entry)}`} allowFontScaling={false} style={labelStyle(10, palette().meta, 400, 14)}>{data()?.label ?? ''}</Text>
     </View>
   );
@@ -432,7 +420,6 @@ function fundRowState(entry: FundView) {
     tone: (navLike ? 'nav' : 'est') as 'nav' | 'est',
     value: ready ? formatNumber(entry.value, 4) : '--',
     change: entry.change,
-    redUp: c.redUp,
     threshold: c.bigMoveThreshold,
     showCode: Boolean(name !== entry.code),
     statusText: snap.refreshing ? (snap.loaded ? '更新中…' : '加载中…') : '暂无数据',
@@ -489,7 +476,7 @@ function FundRow(props: { entry: FundView }) {
           </View>
         </View>
         <Trend entry={props.entry} />
-        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} redUp={s().redUp} threshold={s().threshold} />
+        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} threshold={s().threshold} />
       </View>
     </View>
   );
@@ -511,7 +498,6 @@ function stockRowState(entry: StockView) {
     market: entry.market,
     value: ready ? formatPrice(entry.price) : '--',
     change: entry.change,
-    redUp: c.redUp,
     threshold: c.bigMoveThreshold,
     statusText: snap.refreshing ? (snap.loaded ? '更新中…' : '加载中…') : '暂无数据',
     aria: `${name} ${entry.code}，${entry.market}${ready ? `，现价 ${formatPrice(entry.price)}，涨跌幅 ${formatPercent(entry.change)}` : '，暂无数据'}`,
@@ -567,7 +553,7 @@ function StockRow(props: { entry: StockView }) {
           </View>
         </View>
         <Trend entry={props.entry} />
-        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} redUp={s().redUp} threshold={s().threshold} />
+        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} threshold={s().threshold} />
       </View>
     </View>
   );
@@ -610,7 +596,7 @@ function Filters() {
 }
 
 function groupColor(group: Group) {
-  return changePalette(group === 'positive' ? 1 : group === 'negative' ? -1 : 0, config().redUp).color;
+  return directionColor(group === 'pending' ? 'flat' : group);
 }
 
 function QuoteList() {

@@ -1,7 +1,7 @@
-// Imported SVGs are ImageAssets; tintColor recolors these monochrome templates.
-// Lucide ba5f43cc2e64b851946d0b6bb97c6e81fb0ab74a (assets/icons/LICENSE.lucide).
+// Static SVGs use Kubai Icons line style: 24-grid, rounded 2px strokes.
+// Kubai Icons MIT license: assets/icons/LICENSE.kubai-icons.
+// ImageStyle.tintColor recolors the monochrome assets with the active theme.
 import bookmarkPlus from '../../assets/icons/bookmark-plus.svg';
-// Additional Lucide assets from lucide-static 1.96.0.
 import eye from '../../assets/icons/eye.svg';
 import eyeOff from '../../assets/icons/eye-off.svg';
 import wallet from '../../assets/icons/wallet.svg';

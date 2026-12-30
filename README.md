@@ -4,7 +4,7 @@
 
 [下载安装包](https://github.com/CaoGongHui/fund-widget-android/releases) · [构建记录](https://github.com/CaoGongHui/fund-widget-android/actions) · [更新日志](CHANGES.md)
 
-> 本文介绍 `main` 分支。**v1.0.3 不包含新版看板、持仓收益和历史走势**。如需提前体验，可按下方开发说明从源码构建。
+> 本文介绍 `main` 分支。v1.0.3 不包含新版看板、持仓收益和历史走势；v1.1.1 进一步统一了 Kubai 图标和行情列表层级。
 
 ## 快速上手
 
@@ -135,6 +135,6 @@ docs/                   旧版实机截图
 - 发布包只包含 `arm64-v8a`，要求 Android 8（API 26）及以上；需要 x86_64 模拟器调试时可加 `--abi x86_64`。
 - 行情来自公开接口，估值与最终净值可能有偏差，仅供参考；接口延迟由网络环境决定。
 - 调试包与正式包签名不同，不能直接覆盖安装。请优先使用同签名安装包，避免卸载导致本地持仓丢失。
-- 界面使用 [Lucide](https://lucide.dev/) 图标，见[图标许可证](assets/icons/LICENSE.lucide)。
+- 界面使用 Kubai Icons 线性风格图标，见[图标许可证](assets/icons/LICENSE.kubai-icons)。
 - 金融组件：[fin-ui 许可证](third-party/fin-ui/LICENSE) · [版权声明](third-party/fin-ui/NOTICE)。
 - 通用组件：[nsh-ui 许可证](third-party/nsh-ui/LICENSE)。

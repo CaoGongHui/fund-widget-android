@@ -423,7 +423,7 @@ function QuoteList() {
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Each of={groups.slice(0, 3)} key={(g) => g}>{(g) => (
-            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: palette().surface, alignItems: 'center', gap: 5 }}>
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, alignItems: 'center', gap: 5 }}>
               <Text style={labelStyle(12, palette().muted)}>{groupNames[g()]}</Text>
               <Text style={numStyle(16, 700, groupColor(g()))}>{s().buckets[g()].length}</Text>
             </View>
@@ -435,23 +435,23 @@ function QuoteList() {
           暂无匹配行情，查看全部
         </Button>
       </If>
-      <Each of={s().visible} key={(g) => g}>{(g) => (
-        <View>
-          <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 3 }}>
-            <Dot color={groupColor(g())} size={7} />
-            <Text style={labelStyle(13, palette().section, 600)}>{groupNames[g()]} · {s().buckets[g()].length}</Text>
-          </View>
-          <Card style={{ overflow: 'hidden', padding: 0, gap: 0 }}>
-            <CardContent style={{ padding: 0 }}>
+      <Card style={{ overflow: 'hidden', padding: 0, gap: 0 }}>
+        <CardContent style={{ padding: 0 }}>
+          <Each of={s().visible} key={(g) => g}>{(g) => (
+            <View>
+              <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, backgroundColor: palette().surface }}>
+                <Dot color={groupColor(g())} size={7} />
+                <Text style={labelStyle(13, palette().section, 600)}>{groupNames[g()]} · {s().buckets[g()].length}</Text>
+              </View>
               <Each of={s().buckets[g()]} key={entryKey}>{(item) => (
                 <If when={'secid' in item()} else={<FundRow entry={item() as FundView} />}>
                   <StockRow entry={item() as StockView} />
                 </If>
               )}</Each>
-            </CardContent>
-          </Card>
-        </View>
-      )}</Each>
+            </View>
+          )}</Each>
+        </CardContent>
+      </Card>
       <Text style={{ ...labelStyle(11.5, palette().faint, 400, 20), textAlign: 'center' }}>点按看详情 · 长按可移出</Text>
     </Scroll>
   );

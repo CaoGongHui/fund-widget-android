@@ -1,39 +1,23 @@
-// Static SVGs use Kubai Icons line style: 24-grid, rounded 2px strokes.
-// Kubai Icons MIT license: assets/icons/LICENSE.kubai-icons.
-// ImageStyle.tintColor recolors the monochrome assets with the active theme.
-import bookmarkPlus from '../../assets/icons/bookmark-plus.svg';
-import eye from '../../assets/icons/eye.svg';
-import eyeOff from '../../assets/icons/eye-off.svg';
-import wallet from '../../assets/icons/wallet.svg';
-import funnel from '../../assets/icons/funnel.svg';
-import settings from '../../assets/icons/settings.svg';
-import arrowDownWideNarrow from '../../assets/icons/arrow-down-wide-narrow.svg';
-import arrowLeft from '../../assets/icons/arrow-left.svg';
-import search from '../../assets/icons/search.svg';
-import x from '../../assets/icons/x.svg';
-import trash from '../../assets/icons/trash.svg';
-import external from '../../assets/icons/external.svg';
-import alert from '../../assets/icons/alert.svg';
-import plus from '../../assets/icons/plus.svg';
-import sliders from '../../assets/icons/sliders.svg';
-import refresh from '../../assets/icons/refresh.svg';
-import check from '../../assets/icons/check.svg';
+// Named imports keep the icon bundle limited to the actions used by the app.
+import {
+  ArrowLeftIcon, CheckIcon, CircleAlertIcon, DownloadIcon,
+  ExternalLinkIcon, EyeIcon, EyeOffIcon, PlusIcon, RotateCwIcon,
+  SearchIcon, TrashIcon, WalletIcon, XIcon,
+} from 'kubai-icons-nsh/line';
 
 export const ICONS = {
-  eye, eyeOff, wallet,
-  'bookmark-plus': bookmarkPlus,
-  funnel,
-  settings,
-  'arrow-down-wide-narrow': arrowDownWideNarrow,
-  arrowLeft,
-  search,
-  x,
-  trash,
-  external,
-  alert,
-  plus,
-  sliders,
-  refresh,
-  check,
+  arrowLeft: ArrowLeftIcon,
+  eye: EyeIcon,
+  eyeOff: EyeOffIcon,
+  search: SearchIcon,
+  x: XIcon,
+  trash: TrashIcon,
+  external: ExternalLinkIcon,
+  alert: CircleAlertIcon,
+  plus: PlusIcon,
+  refresh: RotateCwIcon,
+  check: CheckIcon,
+  wallet: WalletIcon,
+  download: DownloadIcon,
 };
 export type IconName = keyof typeof ICONS;

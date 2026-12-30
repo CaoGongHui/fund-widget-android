@@ -10,6 +10,19 @@
       "module": "fin-ui"
     },
     {
+      "name": "kubai-icons-nsh",
+      "version": "0.39.1",
+      "source": "crates.io",
+      "checksum": "sha256-722738e06ba25110a91effa7a3bc397d0ad3443f875efe38d3785c30444c83de",
+      "dir": "kubai-icons-nsh/0.39.1",
+      "module": "kubai-icons-nsh/native",
+      "exports": {
+        "kubai-icons-nsh/duotone": "tsx/duotone.ts",
+        "kubai-icons-nsh/layered": "tsx/layered.ts",
+        "kubai-icons-nsh/line": "tsx/line.ts"
+      }
+    },
+    {
       "name": "nsh-ui",
       "version": "0.2.0",
       "source": "crates.io",

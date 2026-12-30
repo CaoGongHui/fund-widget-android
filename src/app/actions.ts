@@ -1,7 +1,7 @@
 // User-facing operations on Android: config mutations, watchlist edits and
 // opening quote pages. Window/tray/auto-launch actions of the desktop build do
 // not exist on a phone, so they are left out.
-import { openUrl, setColorScheme } from 'nsh';
+import { setColorScheme } from 'nsh';
 import type { AppConfig } from '../core/types';
 import { normalizeConfig } from '../core/config';
 import { errorText, getMarket, initMarket } from './market';
@@ -155,14 +155,6 @@ export function removeStock(secid: string): void {
   if (!c.stocks.includes(secid)) return;
   updateConfig({ stocks: c.stocks.filter((s) => s !== secid) });
   getMarket().notify();
-}
-
-export async function openDetail(type: 'fund' | 'stock', id: string): Promise<void> {
-  let url: string;
-  if (type === 'fund' && /^\d{6}$/.test(id)) url = `https://fund.eastmoney.com/${id}.html`;
-  else if (type === 'stock' && /^\d+\.[A-Za-z0-9.]+$/.test(id)) url = `https://quote.eastmoney.com/unify/r/${id}`;
-  else throw new Error('无效的详情页地址');
-  await openUrl(url);
 }
 
 /** Long-press action: remove this row from the watchlist. */

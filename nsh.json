@@ -1,8 +1,8 @@
 {
   "name": "自选行情",
   "id": "dev.fundwidget.android",
-  "version": "1.1.1",
-  "build": 1001001,
+  "version": "1.1.2",
+  "build": 1001002,
   "entry": "App.tsx",
   "icon": "assets/icon.png",
   "appearance": "dark",
@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "fin-ui": "0.11.0",
-    "nsh-ui": "0.2"
+    "nsh-ui": "0.2",
+    "kubai-icons-nsh": "0.39.1"
   }
 }

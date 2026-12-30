@@ -11,7 +11,7 @@ import { removeFund, removeStock, setPreference } from '../app/actions';
 import { checkUpdate, currentVersion, installUpdate, updateState } from '../app/update';
 import type { FundView, StockView } from '../core/types';
 import { closeOverlay, settingsNotice } from './ui-state';
-import { IconButton } from './primitives';
+import { Icon, IconButton } from './primitives';
 import { dangerTint, accentTint, ink, labelStyle, numStyle, palette, successTint } from './theme';
 
 type TogglePref = 'redUp' | 'onlyRefreshInTradingHours' | 'useLinkedEtf' | 'useIndexModel';
@@ -96,15 +96,8 @@ function ManageRow(props: { kind: 'fund' | 'stock'; entry: FundView | StockView 
         <Text allowFontScaling={false} style={{ ...labelStyle(14.5, s().nameColor, 500, 20), flexShrink: 1, numberOfLines: 1, textOverflow: 'ellipsis' }}>{s().name}</Text>
         <Text allowFontScaling={false} style={{ ...numStyle(12, 400, s().codeColor), letterSpacing: 0.3, lineHeight: 18, flexShrink: 0 }}>{s().display}</Text>
       </View>
-      <Button
-        testID={s().id}
-        variant="ghost"
-        iconOnly
-        icon="trash-2"
-        accessibilityLabel={`移除 ${s().name}`}
-        onPress={remove}
-        size="md"
-      />
+      <IconButton testID={s().id} icon="trash" iconSize={18} color={palette().danger}
+        label={`移除 ${s().name}`} onPress={remove} />
     </View>
   );
 }
@@ -253,8 +246,9 @@ function UpdateSection() {
                 testID="install-update-btn"
                 accessibilityLabel={s().installLabel}
                 onPress={() => { tapHaptic(); void installUpdate(); }}
-                icon="download" size="lg" class="w-full"
+                size="lg" class="w-full"
               >
+                <Icon name="download" size={19} color={palette().primaryText} />
                 {s().installLabel}
               </Button>
             </View>

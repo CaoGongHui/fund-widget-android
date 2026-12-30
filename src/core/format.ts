@@ -12,10 +12,15 @@ export function direction(change: number | null | undefined): ChangeDirection {
   return n > 0 ? 'positive' : 'negative';
 }
 
+/** fin-ui accepts percentage points, not a formatted string. */
+export function displayPercent(change: number | null | undefined): number | undefined {
+  if (!isNum(change)) return undefined;
+  return direction(change) === 'flat' ? 0 : Number(Number(change).toFixed(2));
+}
+
 export function formatPercent(change: number | null | undefined): string {
-  if (!isNum(change)) return '--';
-  let value = Number(change);
-  if (Math.abs(value) < 0.005) value = 0;
+  const value = displayPercent(change);
+  if (value === undefined) return '--';
   return `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 }
 

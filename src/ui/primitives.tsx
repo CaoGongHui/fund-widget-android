@@ -1,16 +1,17 @@
 // Small reusable native controls shared by the full card, mini bar and overlays.
 // Components run once: every value that can change is derived in a computed() or
 // read inside a JSX binding, so reactive props and signals stay live.
-import { Image, Text, View, computed, lifecycle, reduceMotion } from 'nsh';
-import type { StyleProp, ViewStyle, ImageStyle } from 'nsh';
+import { Text, View, computed, lifecycle, reduceMotion } from 'nsh';
+import type { StyleProp, ViewStyle } from 'nsh';
+import { LineIcon } from 'kubai-icons-nsh/line';
 import { Badge as UiBadge, Button } from 'nsh-ui';
-import { DeltaBadge } from 'fin-ui';
-import { direction, isBigMove, isNum } from '../core/format';
-import { ICON_STYLE, directionColor, priceConvention, palette } from './theme';
+import { direction, formatPercent } from '../core/format';
+import { palette, directionColor, numStyle } from './theme';
 import { ICONS, type IconName } from './icons';
 
-export function Icon(props: { name: IconName; size?: number; color?: string; style?: StyleProp<ImageStyle> }) {
-  return <Image src={ICONS[props.name]} style={[ICON_STYLE(props.size ?? 17, props.color ?? palette().iconMuted), props.style]} />;
+export function Icon(props: { name: IconName; size?: number; color?: string }) {
+  return <LineIcon icon={ICONS[props.name]} size={props.size ?? 20} strokeWidth={1.75}
+    variant="solid-tint" color={props.color ?? palette().iconMuted} />;
 }
 
 export interface IconButtonProps {
@@ -27,7 +28,6 @@ export interface IconButtonProps {
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  iconStyle?: StyleProp<ImageStyle>;
 }
 
 export function IconButton(props: IconButtonProps) {
@@ -38,7 +38,7 @@ export function IconButton(props: IconButtonProps) {
       expandable={props.expanded !== undefined} expanded={props.expanded ?? false}
       hitSlop={Math.max(0, (44 - side()) / 2)} onPress={() => props.onPress()}
       style={[{ width: side(), height: side(), padding: 0, borderRadius: side() / 2, backgroundColor: props.background ?? 'transparent' }, props.style]}>
-      <Icon name={props.icon} size={props.iconSize ?? 20} color={props.color ?? palette().icon} style={props.iconStyle} />
+      <Icon name={props.icon} size={props.iconSize ?? 20} color={props.color ?? palette().icon} />
     </Button>
   );
 }
@@ -53,16 +53,9 @@ export function Badge(props: { text: string; tone?: BadgeTone; style?: StyleProp
   );
 }
 
-export function ChangePill(props: { change: number | null | undefined; threshold?: number }) {
-  const value = computed(() => isNum(props.change) ? Number(props.change.toFixed(2)) : undefined);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-      <If when={isBigMove(props.change, props.threshold)}><Dot size={5} color={directionColor(direction(value()))} /></If>
-      <If when={value() !== undefined} else={<Text style={{ color: palette().muted, fontSize: 12 }}>--</Text>}>
-        <DeltaBadge value={value()} locale="zh-Hans" convention={priceConvention()} />
-      </If>
-    </View>
-  );
+export function ChangeText(props: { change?: number | null; emphasize?: boolean }) {
+  return <Text allowFontScaling={false} style={{ ...numStyle(13, props.emphasize ? 700 : 500,
+    directionColor(direction(props.change))), lineHeight: 18 }}>{formatPercent(props.change)}</Text>;
 }
 
 export function Dot(props: { color: string; size?: number; glow?: boolean; pulse?: boolean }) {

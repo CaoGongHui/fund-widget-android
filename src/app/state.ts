@@ -9,6 +9,7 @@ export type ToastKind = 'info' | 'error' | 'success';
 
 /** The long-press action sheet for one watchlist row. */
 export interface RowMenuTarget {
+  details?: boolean;
   kind: 'fund' | 'stock';
   id: string;
   name: string;

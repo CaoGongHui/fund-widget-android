@@ -2,10 +2,10 @@ import { computed, Text, View } from 'nsh';
 import { updateConfig } from '../app/actions';
 import { clock, config, snapshot } from '../app/state';
 import { summarize } from '../core/profit';
-import { DeltaBadge, LedgerFigures, WeightBar } from 'fin-ui';
+import { LedgerFigures, WeightBar } from 'fin-ui';
 import { activeTab } from './ui-state';
-import { IconButton } from './primitives';
-import { labelStyle, priceConvention, palette } from './theme';
+import { ChangeText, IconButton } from './primitives';
+import { labelStyle, palette } from './theme';
 
 function amount(value: number | null, signed = false) {
   if (config().hideAmounts) return '••••••';
@@ -20,8 +20,9 @@ export function ProfitSummary() {
   const totals = computed(() => summarize(activeTab() === 'funds' ? snapshot().funds : snapshot().stocks,
     config().positions, new Date(minute() * 60000)));
   const hidden = computed(() => config().hideAmounts);
-  const title = computed(() => !totals().length || totals().some(t => t.estimated || !t.covered) ? '今日预估收益' : '今日收益');
+  const title = computed(() => totals().some(t => t.estimated || !t.covered) ? '今日预估收益' : '今日收益');
   return (
+    <If when={totals().length > 0}>
     <View testID="profit-summary" style={{ gap: 2 }}>
       <View style={{ height: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={labelStyle(13, palette().section, 500)}>{title()}</Text>
@@ -31,15 +32,13 @@ export function ProfitSummary() {
       <Each of={totals()} key={(t) => t.currency}>{(t) => (
         <View testID={`profit-${t().currency}`} style={{ gap: 8, marginBottom: 5 }}>
           <LedgerFigures locale="zh-Hans" items={[
-            { label: `损益 · ${t().currency}`, value: amount(t().profit, true) },
+            { label: `损益 · ${t().currency}`, value: amount(t().profit, true),
+              note: t().covered < t().count ? `收益已计 ${t().covered}/${t().count} 只` : `持仓 ${t().count} 只` },
             { label: `参考市值 · ${t().currency}`, value: amount(t().value) },
           ]} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={labelStyle(12.5, palette().section, 400, 19)}>{t().covered === t().count ? `持仓 ${t().count} 只` : `收益已计 ${t().covered}/${t().count} 只`}</Text>
-            <If when={!hidden() && t().rate != null}>
-              <DeltaBadge value={Number(t().rate!.toFixed(2))} locale="zh-Hans" convention={priceConvention()} />
-            </If>
-          </View>
+          <If when={!hidden() && t().rate != null}>
+            <ChangeText change={t().rate} />
+          </If>
           <If when={t().covered < t().count}>
             <View style={{ flexDirection: 'row' }}>
               <WeightBar percent={100 * t().covered / t().count} />
@@ -48,5 +47,6 @@ export function ProfitSummary() {
         </View>
       )}</Each>
     </View>
+    </If>
   );
 }

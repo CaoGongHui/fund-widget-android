@@ -341,7 +341,9 @@ export function SearchPanel() {
           />
           {viewState().hasQuery ? (
             <InputGroupAddon align="inlineEnd">
-              <InputGroupButton testID="search-clear" iconOnly icon="x" accessibilityLabel="清空搜索" onPress={clearSearch} />
+              <InputGroupButton testID="search-clear" iconOnly accessibilityLabel="清空搜索" onPress={clearSearch}>
+                <Icon name="x" size={18} />
+              </InputGroupButton>
             </InputGroupAddon>
           ) : null}
         </InputGroup>

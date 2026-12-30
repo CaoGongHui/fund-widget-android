@@ -1,7 +1,7 @@
 // Shared aviation-blue and midnight theme tokens.
 // Fonts are Android's own families: system sans for text, the same face with
 // tabular figures for numbers.
-import type { ViewStyle, TextStyle, ImageStyle, Theme } from 'nsh';
+import type { ViewStyle, TextStyle, Theme } from 'nsh';
 import { config } from '../app/state';
 import type { ChangeDirection } from '../core/format';
 import type { PriceConvention } from 'fin-ui';
@@ -271,7 +271,7 @@ function appTokens(p: Palette) {
     destructive: p.danger, success: p.success, info: p.accentText, ring: p.accentText,
     input: p.isLight ? '#cbd9ea' : '#425a76', 'tabs-line-indicator': p.accentText,
     'tabs-trigger-selected-foreground': p.accentText, 'sheet': layer, 'sheet-foreground': p.foreground,
-    'price-up': p.down, 'price-down': p.up, foreground: p.foreground,
+    'price-up': p.down, 'price-down': p.up, 'price-flat': p.flat, foreground: p.foreground,
     'muted-foreground': p.muted, border: p.isLight ? '#d0e1f4' : '#384e69',
     'chart-1': p.accentText, muted: p.isLight ? '#e1edf9' : '#233952',
   };
@@ -301,10 +301,4 @@ export const numStyle = (size: number, weight = 500, color?: string): TextStyle 
   fontWeight: weight,
   color: color ?? palette().value,
   fontVariant: ['tabular-nums'],
-});
-
-export const ICON_STYLE = (size: number, color: string): ImageStyle => ({
-  width: size,
-  height: size,
-  tintColor: color,
 });

@@ -4,9 +4,51 @@
 import { expect, open, test } from "nsh/test";
 import { defaultConfig } from "./src/core/config";
 import { expectedNavDate } from "./src/core/time";
+import { detailOptions } from './src/core/details';
 
 const APP = "./App.tsx";
 const PHONE = { width: 390, height: 844 };
+
+test('详情来源：点按不跳转，取消和返回无副作用，长按可选来源', async () => {
+  const app = await open(APP, { ...PHONE, network: { '*': { status: 500, delay: 8000 } }, storage: {
+    'fundwidget.android.config': JSON.stringify({ ...defaultConfig(), funds: ['288001'], stocks: ['1.600619'] }),
+    'fundwidget.android.snapshot': JSON.stringify({ updatedAt: Date.now(),
+      funds: [{ code: '288001', name: '华夏经典混合', known: true, ready: true, value: 2.5, change: 1 }],
+      stocks: [{ secid: '1.600619', code: '600619', market: 'A股', name: '海立股份', ready: true, price: 10, change: 2 }] }),
+  } });
+  await app.waitFor('id:row-fund-288001');
+  await app.press('id:row-fund-288001');
+  await app.waitFor('id:detail-nav');
+  expect(app.texts()).toContain('同花顺爱基金');
+  expect(app.openedUrls()).toEqual([]);
+  await app.press('id:sheet-cancel');
+  await app.waitUntil(() => !app.shows('id:row-sheet'));
+  await app.longPress('id:row-fund-288001');
+  await app.press('id:sheet-open');
+  await app.waitFor('id:detail-ths');
+  expect(app.openedUrls()).toEqual([]);
+  await app.press('id:detail-ths');
+  await app.waitUntil(() => !app.shows('id:row-sheet'));
+  expect(app.openedUrls()).toEqual(['https://fund.10jqka.com.cn/288001/']);
+  await app.press('id:tab-stocks');
+  await app.press('id:row-stock-600619');
+  await app.waitFor('id:detail-xueqiu');
+  expect(app.texts()).toContain('东方财富');
+  await app.back();
+  await app.waitUntil(() => !app.shows('id:row-sheet'));
+  expect(app.openedUrls().length).toBe(1);
+  await app.press('id:row-stock-600619');
+  await app.press('id:detail-xueqiu');
+  expect(app.openedUrls()[1]).toBe('https://xueqiu.com/S/SH600619');
+}, 25000);
+
+test('详情来源：不同市场按证券代码生成链接，未知市场不猜测', () => {
+  expect(detailOptions('stock', '0.000001')[1].url).toBe('https://xueqiu.com/S/SZ000001');
+  expect(detailOptions('stock', '116.700')[1].url).toBe('https://xueqiu.com/S/00700');
+  expect(detailOptions('stock', '105.AAPL')[1].url).toBe('https://xueqiu.com/S/AAPL');
+  expect(detailOptions('stock', '999.000001').length).toBe(1);
+  expect(detailOptions('fund', 'oops')).toEqual([]);
+});
 
 test('小屏无动画：切换、收起筛选、清空搜索、添加和下滑关闭', async () => {
   const app = await open(APP, {
@@ -52,6 +94,25 @@ test('小屏无动画：切换、收起筛选、清空搜索、添加和下滑�
   await app.waitFor('id:search-input');
 }, 30000);
 
+test('fin-ui 行情涨跌：缺值、持平和大幅波动分开显示', async () => {
+  const funds = ['288001', '008163', '001438'];
+  const app = await open(APP, { ...PHONE, network: { '*': { status: 500, delay: 8000 } }, storage: {
+    'fundwidget.android.config': JSON.stringify({ ...defaultConfig(), funds, stocks: [] }),
+    'fundwidget.android.snapshot': JSON.stringify({ updatedAt: Date.now(), stocks: [],
+      funds: funds.map((code, i) => ({ code, name: code, ready: true, known: true, kind: 'sina',
+        value: 1.25, change: [null, -0.004, 2.346][i] })),
+    }),
+  } });
+  await app.waitFor('id:row-fund-288001');
+  expect(app.texts()).toContain('--');
+  expect(app.texts()).toContain('0.00%');
+  expect(app.texts()).toContain('+2.35%');
+  expect(app.shows('id:profit-summary')).toBe(false);
+  expect(app.shows('id:privacy-toggle')).toBe(false);
+  expect(app.layout('id:board-summary')!.height).toBeLessThan(56);
+  expect(app.texts()).toContain('待更新');
+});
+
 test('fin-ui 股票分时与部分持仓：缺价不记为零，隐私模式不泄露收益', async () => {
   const now = new Date('2026-12-28T06:00:00Z');
   const cfg = { ...defaultConfig(), theme: 'dark', redUp: false, funds: [], stocks: ['1.600619', '1.600519'],
@@ -66,12 +127,12 @@ test('fin-ui 股票分时与部分持仓：缺价不记为零，隐私模式不�
   await app.waitFor('id:row-stock-600619');
   await app.waitUntil(() => app.texts().includes('分时'));
   expect(app.texts()).toContain('海立股份');
-  expect(app.texts()).toContain('▼ −9.09%');
+  expect(app.texts()).toContain('-9.09%');
   expect(app.texts()).toContain('收益已计 1/2 只');
   expect(app.texts()).toContain('-20.00');
   await app.press('id:privacy-toggle');
   expect(app.texts()).not.toContain('-20.00');
-  expect(app.texts()).toContain('▼ −9.09%');
+  expect(app.texts()).toContain('-9.09%');
 });
 
 test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓存', async () => {
@@ -98,7 +159,7 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
   expect(app.texts()).toContain('+10.00');
   expect(app.texts()).toContain('参考市值 · CNY');
   expect(app.texts()).toContain('250.00');
-  expect(app.texts()).toContain('▲ +4.17%');
+  expect(app.texts().filter(t => t === '+4.17%').length).toBe(2);
   await app.press('id:tab-stocks');
   await app.longPress('id:row-stock-600619');
   await app.press('id:sheet-position');
@@ -127,6 +188,7 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
   await resumed.press('id:position-confirm-clear');
   await resumed.waitFor('id:row-fund-288001');
   expect(resumed.shows('id:profit-CNY')).toBe(false);
+  expect(resumed.shows('id:privacy-toggle')).toBe(false);
 }, 30000);
 
 test("看板加载个人自选，手机布局的触控尺寸与标签切换都正确", async () => {
@@ -134,10 +196,10 @@ test("看板加载个人自选，手机布局的触控尺寸与标签切换都�
   await app.waitFor("id:row-fund-288001", { timeout: 30000 });
   expect(app.shows("id:market-status")).toBe(true);
   expect(app.texts()).toContain("华夏经典混合");
-  expect(app.texts()).toContain("自选基金");
+  expect(app.texts()).not.toContain("自选基金");
   expect(app.accessibility('id:tab-funds')?.label).toContain('基金，6 只');
   expect(app.accessibility('id:tab-stocks')?.label).toContain('股票，6 只');
-  expect(app.texts()).toContain("点按看详情 · 长按可移出");
+  expect(app.texts()).not.toContain("共 6 只");
   expect(app.accessibility("id:tab-funds")?.selected).toBe(true);
   expect(app.accessibility("id:tab-stocks")?.selected).toBe(false);
 
@@ -173,7 +235,7 @@ test("看板加载个人自选，手机布局的触控尺寸与标签切换都�
   await app.waitUntil(() => app.accessibility("id:tab-stocks")?.selected === true);
   await app.waitFor("id:row-stock-600619", { timeout: 30000 });
   await app.waitUntil(() => app.texts().includes("海立股份"), { timeout: 20000 });
-  expect(app.texts()).toContain("自选股票");
+  expect(app.texts()).not.toContain("自选股票");
   expect(app.accessibility("id:tab-stocks")?.selected).toBe(true);
   expect(app.accessibility("id:tab-funds")?.selected).toBe(false);
 
@@ -342,7 +404,7 @@ test("暖启动先用上次行情点亮看板，并跳过当期官方净值请�
   expect(elapsed < 1500).toBe(true);
   // The cached quote is painted before any network answer.
   expect(app.texts()).toContain("2.5066");
-  expect(app.texts()).toContain("▼ −0.13%");
+  expect(app.texts()).toContain("-0.13%");
   expect(app.texts()).toContain("华夏经典混合");
   // Official NAV for the latest expected trading day is already cached: no lsjz requests.
   const navCalls = app.requests().filter((r) => r.url.includes("f10/lsjz"));
@@ -464,5 +526,7 @@ test("手动检查更新：源返回无更新时提示已是最新版本", async
   await app.press("id:settings-btn");
   await app.waitFor("id:settings-panel");
   await app.press("id:check-update-btn");
-  await app.waitUntil(() => app.texts().some((t) => t.startsWith("已是最新版本 v1.0.")), { timeout: 5000 });
+  const version = app.texts().find(t => /^v\d+\.\d+\.\d+（build /.test(t))?.split('（')[0];
+  expect(Boolean(version)).toBe(true);
+  await app.waitUntil(() => app.texts().includes(`已是最新版本 ${version}`), { timeout: 5000 });
 }, 60000);

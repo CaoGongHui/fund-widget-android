@@ -1,19 +1,21 @@
 // The board keeps market data independent of the selected tab and filter.
 import { PanResponder, Scroll, Text, View, computed, effect, signal, createAnimatedValue, reduceMotion } from 'nsh';
 import { Sparkline } from 'fin-ui';
+import { LayeredIcon, SlidersIcon, ChartLinePlusIcon, SettingsIcon } from 'kubai-icons-nsh/layered';
+import { Plot, Area, Line } from 'nsh/base/plot';
 import { groups, groupNames, splitQuotes, type Group } from '../core/board';
 import { trendFor } from '../app/trends';
 import { ProfitSummary } from './ProfitSummary';
 import type { ViewStyle, TextStyle } from 'nsh';
 import { Tabs, TabsList, TabsTrigger, FilterChip, Empty, EmptyTitle, EmptyDescription, EmptyHeader, Button, Skeleton, Card, CardContent } from 'nsh-ui';
 import { Haptics } from 'nsh/mobile';
-import { snapshot, config, clock, showToast, rowMenu, userRefreshing } from '../app/state';
-import { refreshFromPull, openDetail } from '../app/actions';
-import { formatBJT, formatNumber, formatPercent, formatPrice } from '../core/format';
+import { snapshot, config, clock, rowMenu, userRefreshing } from '../app/state';
+import { refreshFromPull } from '../app/actions';
+import { direction, formatBJT, formatNumber, formatPercent, formatPrice, isBigMove } from '../core/format';
 import type { FundView, StockView } from '../core/types';
 import { activeTab, openSearchFor, openSettings, type TabKey } from './ui-state';
 import { dismissedVersion, dismissUpdate, updateState } from '../app/update';
-import { Badge, ChangePill, Dot, IconButton } from './primitives';
+import { Badge, Dot, Icon, IconButton, ChangeText } from './primitives';
 import { FONT_NUM, FONT_UI, directionColor, priceConvention, accentTint, ink, labelStyle, numStyle, palette, motion } from './theme';
 
 const ROW_HEIGHT = 66;
@@ -64,13 +66,19 @@ function Header() {
               accessibilityLabel={'股票，' + snapshot().stocks.length + ' 只'} style={tabStyle} labelStyle={tabLabel}>股票</TabsTrigger>
           </TabsList>
         </Tabs>
-        <IconButton testID="filter-btn" icon="funnel" label="筛选涨跌" iconSize={21} expanded={filtersOpen()}
-          active={applied()} onPress={() => filtersOpen.set(!filtersOpen())} color={palette().accentText}
-          background={filtersOpen() || applied() ? accentTint(0.12) : undefined} />
-        <IconButton testID="add-btn" icon="bookmark-plus" label={activeTab() === 'funds' ? '添加基金' : '添加股票'}
-          onPress={() => { closeFilters(); filter.set('all'); openSearchFor(activeTab()); }} iconSize={23} color={palette().accentText} />
-        <IconButton testID="settings-btn" icon="settings" label="打开设置" onPress={() => { closeFilters(); openSettings(); }}
-          iconSize={21} color={palette().icon} />
+        <Button testID="filter-btn" variant="ghost" iconOnly accessibilityLabel="筛选涨跌" expandable expanded={filtersOpen()}
+          selected={applied()} onPress={() => filtersOpen.set(!filtersOpen())}
+          style={[toolbarButton, { backgroundColor: filtersOpen() || applied() ? accentTint(0.12) : 'transparent' }]}>
+          <LayeredIcon icon={SlidersIcon} size={26} variant="color" color="#1672DC" />
+        </Button>
+        <Button testID="add-btn" variant="ghost" iconOnly accessibilityLabel={activeTab() === 'funds' ? '添加基金' : '添加股票'}
+          onPress={() => { closeFilters(); filter.set('all'); openSearchFor(activeTab()); }} style={toolbarButton}>
+          <LayeredIcon icon={ChartLinePlusIcon} size={26} variant="color" color="#0BAF9C" />
+        </Button>
+        <Button testID="settings-btn" variant="ghost" iconOnly accessibilityLabel="打开设置"
+          onPress={() => { closeFilters(); openSettings(); }} style={toolbarButton}>
+          <LayeredIcon icon={SettingsIcon} size={26} variant="color" color={palette().isLight ? '#586F9E' : '#9CB5E5'} />
+        </Button>
       </View>
       <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Dot color={status().open ? palette().liveDot : palette().liveDotClosed} size={6} glow={status().open} pulse={status().open} />
@@ -80,6 +88,7 @@ function Header() {
   );
 }
 
+const toolbarButton: ViewStyle = { width: 44, height: 44, borderRadius: 22, padding: 0, flexShrink: 0 };
 const tabStyle: ViewStyle = { height: 46, paddingHorizontal: 7 };
 const tabLabel: TextStyle = { fontSize: 17, fontWeight: 600 };
 
@@ -136,7 +145,9 @@ function EmptyState(props: { tab: TabKey }) {
         <EmptyTitle>还没有自选{name()}</EmptyTitle>
         <EmptyDescription>{props.tab === 'funds' ? '添加基金后，这里会自动刷新盘中估值。' : '支持添加 A 股、港股和美股。'}</EmptyDescription>
       </EmptyHeader>
-      <Button testID="empty-add-btn" size="lg" icon="plus" onPress={() => openSearchFor(props.tab)}>{'添加第一只' + name()}</Button>
+      <Button testID="empty-add-btn" size="lg" onPress={() => openSearchFor(props.tab)}>
+        <Icon name="plus" size={18} color={palette().primaryText} />{'添加第一只' + name()}
+      </Button>
     </Empty>
   );
 }
@@ -174,18 +185,13 @@ function rowInteraction() {
   };
 }
 
-function Quote(props: { value: string; empty?: boolean; change?: number | null; threshold?: number; showChange: boolean }) {
-  const s = computed(() => {
-    const p = palette();
-    return {
-      valueColor: props.empty ? p.valueEmpty : p.value,
-      threshold: props.threshold ?? 2,
-    };
-  });
+function Quote(props: { value: string; ready: boolean; change?: number | null }) {
   return (
     <View style={{ flexShrink: 0, minWidth: 81, alignItems: 'flex-end', gap: 2 }}>
-      <Text allowFontScaling={false} style={{ ...numStyle(18, 600, s().valueColor), lineHeight: 23 }}>{props.value}</Text>
-      {props.showChange ? <ChangePill change={props.change} threshold={s().threshold} /> : null}
+      <Text allowFontScaling={false} style={{ ...numStyle(18, 600, props.ready ? palette().value : palette().valueEmpty), lineHeight: 23 }}>{props.value}</Text>
+      <If when={props.ready}>
+        <ChangeText change={props.change} emphasize={isBigMove(props.change, config().bigMoveThreshold)} />
+      </If>
     </View>
   );
 }
@@ -195,11 +201,29 @@ const listWidth = signal(0);
 
 function Trend(props: { entry: FundView | StockView }) {
   const data = computed(() => trendFor(props.entry));
+  const narrow = computed(() => listWidth() < 360);
+  const daily = computed(() => direction(props.entry.change));
+  // Sparkline derives its ink from the endpoints. Use its underlying NSH plot
+  // when a different interval or a flat series needs the daily quote's color.
+  const useSparkline = computed(() => {
+    const points = data()?.values;
+    if (narrow() || !points || daily() === 'flat') return false;
+    const move = points[points.length - 1] - points[0];
+    return daily() === 'positive' ? move > 0 : move < 0;
+  });
+  const inkClass = computed(() => daily() === 'flat' ? 'price-flat'
+    : (daily() === 'positive') === config().redUp ? 'price-down' : 'price-up');
   return (
-    <View style={{ width: listWidth() < 360 ? 42 : 56, alignItems: 'center', flexShrink: 0, pointerEvents: 'none' }}>
+    <View style={{ width: narrow() ? 42 : 64, alignItems: 'center', flexShrink: 0, pointerEvents: 'none' }}>
       <If when={data()}>{(trend) => (
-        <Sparkline class={listWidth() < 360 ? 'w-10 h-6' : 'w-14 h-6'} area values={trend().values}
-          locale="zh-Hans" convention={priceConvention()} />
+        <If when={useSparkline()} else={
+          <Plot class={narrow() ? 'w-10 h-6' : 'w-16 h-6'} interactive={false} data={trend().values.map(value => ({ value }))} y="value">
+            <Area curve="linear" class={`fill-${inkClass()}/15`} />
+            <Line curve="linear" class={`stroke-${inkClass()} stroke-2`} />
+          </Plot>
+        }>
+          <Sparkline class="w-16 h-6" area values={trend().values} locale="zh-Hans" convention={priceConvention()} />
+        </If>
       )}</If>
       <Text testID={`trend-${entryKey(props.entry)}`} allowFontScaling={false} style={labelStyle(10, palette().meta, 400, 14)}>{data()?.label ?? ''}</Text>
     </View>
@@ -208,7 +232,6 @@ function Trend(props: { entry: FundView | StockView }) {
 
 function fundRowState(entry: FundView) {
   const p = palette();
-  const c = config();
   const snap = snapshot();
   const ready = entry.ready;
   const name = entry.name || entry.code;
@@ -223,8 +246,6 @@ function fundRowState(entry: FundView) {
     badge: entry.badge || '',
     tone: (navLike ? 'nav' : 'est') as 'nav' | 'est',
     value: ready ? formatNumber(entry.value, 4) : '--',
-    change: entry.change,
-    threshold: c.bigMoveThreshold,
     showCode: Boolean(name !== entry.code),
     statusText: snap.refreshing ? (snap.loaded ? '更新中…' : '加载中…') : '暂无数据',
     aria: `${name} ${entry.code}${ready ? `，${navLike ? '单位净值' : '估算净值'} ${formatNumber(entry.value, 4)}，涨跌幅 ${formatPercent(entry.change)}` : '，暂无数据'}`,
@@ -251,7 +272,7 @@ function FundRow(props: { entry: FundView }) {
         delayLongPress={420}
         onPress={() => {
           const e = props.entry;
-          void openDetail('fund', e.code).catch((err) => showToast(`打开失败：${err?.message || err}`, 'error'));
+          rowMenu.set({ kind: 'fund', id: e.code, name: e.name || e.code, details: true });
         }}
         onLongPress={openMenu}
         style={s().card}
@@ -280,7 +301,7 @@ function FundRow(props: { entry: FundView }) {
           </View>
         </View>
         <Trend entry={props.entry} />
-        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} threshold={s().threshold} />
+        <Quote value={s().value} ready={s().ready} change={props.entry.change} />
       </View>
     </View>
   );
@@ -288,7 +309,6 @@ function FundRow(props: { entry: FundView }) {
 
 function stockRowState(entry: StockView) {
   const p = palette();
-  const c = config();
   const snap = snapshot();
   const ready = entry.ready;
   const name = entry.name || entry.code;
@@ -301,8 +321,6 @@ function stockRowState(entry: StockView) {
     metaColor: p.meta,
     market: entry.market,
     value: ready ? formatPrice(entry.price) : '--',
-    change: entry.change,
-    threshold: c.bigMoveThreshold,
     statusText: snap.refreshing ? (snap.loaded ? '更新中…' : '加载中…') : '暂无数据',
     aria: `${name} ${entry.code}，${entry.market}${ready ? `，现价 ${formatPrice(entry.price)}，涨跌幅 ${formatPercent(entry.change)}` : '，暂无数据'}`,
     hoverStyle: act.hover,
@@ -328,7 +346,7 @@ function StockRow(props: { entry: StockView }) {
         delayLongPress={420}
         onPress={() => {
           const e = props.entry;
-          void openDetail('stock', e.secid).catch((err) => showToast(`打开失败：${err?.message || err}`, 'error'));
+          rowMenu.set({ kind: 'stock', id: e.secid, name: e.name || e.code, details: true });
         }}
         onLongPress={openMenu}
         style={s().card}
@@ -357,7 +375,7 @@ function StockRow(props: { entry: StockView }) {
           </View>
         </View>
         <Trend entry={props.entry} />
-        <Quote value={s().value} empty={!s().ready} showChange={s().ready} change={s().change} threshold={s().threshold} />
+        <Quote value={s().value} ready={s().ready} change={props.entry.change} />
       </View>
     </View>
   );
@@ -374,10 +392,8 @@ function watchlistState() {
   return {
     tab,
     buckets, visible,
-    count: entries.length,
     empty: entries.length === 0,
     loading: !snap.loaded && !entries.some((e) => e.ready) && entries.length > 0,
-    captionText: tab === 'funds' ? '自选基金' : '自选股票',
     refreshing: userRefreshing(),
   };
 }
@@ -410,26 +426,23 @@ function QuoteList() {
       style={{ flex: 1, minHeight: 0 }} contentStyle={{ flexGrow: 1, paddingHorizontal: PAGE_PAD, paddingBottom: 10, paddingTop: 6 }}
       refreshing={s().refreshing} onRefresh={() => refreshFromPull()} scrollbar={false}>
       <View testID="board-summary" style={{ backgroundColor: palette().surface, backgroundImage: palette().summaryGradient,
-        borderRadius: 16, borderWidth: 1, borderColor: palette().surfaceBorder, padding: 10, gap: 5 }}>
+        borderRadius: 14, borderWidth: 1, borderColor: palette().surfaceBorder, paddingHorizontal: 10, paddingVertical: 6, gap: 4, marginBottom: 10 }}>
         <ProfitSummary />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Each of={groups.slice(0, 3)} key={(g) => g}>{(g) => (
-            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, alignItems: 'center', gap: 5 }}>
+          <Each of={s().buckets.pending.length ? groups : groups.slice(0, 3)} key={(g) => g}>{(g) => (
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', paddingVertical: 6, alignItems: 'center', gap: 4 }}>
               <Text style={labelStyle(12, palette().muted)}>{groupNames[g()]}</Text>
               <Text style={numStyle(16, 700, groupColor(g()))}>{s().buckets[g()].length}</Text>
             </View>
           )}</Each>
         </View>
       </View>
-      <View style={{ height: 42, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={labelStyle(15, palette().foreground, 600)}>{s().captionText}</Text>
-        <If when={filter() !== 'all' && !filtersOpen()} else={
-          <Text style={labelStyle(12, palette().muted)}>{s().buckets.pending.length ? `${s().buckets.pending.length} 只待更新` : `共 ${s().count} 只`}</Text>
-        }>
+      <If when={filter() !== 'all' && !filtersOpen()}>
+        <View style={{ minHeight: 44, alignItems: 'flex-start', justifyContent: 'center', marginBottom: 6 }}>
           <FilterChip testID="applied-filter" label="筛选" size="sm" valueText={groupNames[filter() as Group]}
             clearButtonAccessibilityLabel="清除筛选" onPress={() => filtersOpen.set(true)} onClear={() => filter.set('all')} />
-        </If>
-      </View>
+        </View>
+      </If>
       <If when={!s().visible.length}>
         <Button variant="ghost" testID="reset-filter" onPress={() => filter.set('all')} style={{ height: 64 }}>
           暂无匹配行情，查看全部
@@ -452,7 +465,6 @@ function QuoteList() {
           )}</Each>
         </CardContent>
       </Card>
-      <Text style={{ ...labelStyle(11.5, palette().faint, 400, 20), textAlign: 'center' }}>点按看详情 · 长按可移出</Text>
     </Scroll>
   );
 }

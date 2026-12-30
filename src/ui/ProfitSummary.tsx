@@ -22,15 +22,12 @@ export function ProfitSummary() {
   const hidden = computed(() => config().hideAmounts);
   const title = computed(() => !totals().length || totals().some(t => t.estimated || !t.covered) ? '今日预估收益' : '今日收益');
   return (
-    <View testID="profit-summary" style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={labelStyle(14, palette().section, 500)}>{title()}</Text>
+    <View testID="profit-summary" style={{ gap: 2 }}>
+      <View style={{ height: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={labelStyle(13, palette().section, 500)}>{title()}</Text>
         <IconButton testID="privacy-toggle" icon={hidden() ? 'eyeOff' : 'eye'} label={hidden() ? '显示金额' : '隐藏金额'}
-          onPress={() => updateConfig({ hideAmounts: !hidden() })} size={44} iconSize={20} color={palette().accentText} />
+          onPress={() => updateConfig({ hideAmounts: !hidden() })} size={34} iconSize={17} color={palette().accentText} />
       </View>
-      <If when={!totals().length}>
-        <Text style={labelStyle(13, palette().muted, 400, 20)}>长按自选项，按金额或{activeTab() === 'funds' ? '份额' : '股数'}录入持仓</Text>
-      </If>
       <Each of={totals()} key={(t) => t.currency}>{(t) => (
         <View testID={`profit-${t().currency}`} style={{ gap: 8, marginBottom: 5 }}>
           <LedgerFigures locale="zh-Hans" items={[

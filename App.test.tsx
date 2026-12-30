@@ -169,7 +169,8 @@ test("看板加载个人自选，手机布局的触控尺寸与标签切换都�
   await app.press('label:清除筛选');
   await app.waitFor("id:row-fund-288001");
 
-  await app.press("id:tab-stocks");
+  await app.drag("id:tab-content", { x: -150, y: 0 });
+  await app.waitUntil(() => app.accessibility("id:tab-stocks")?.selected === true);
   await app.waitFor("id:row-stock-600619", { timeout: 30000 });
   await app.waitUntil(() => app.texts().includes("海立股份"), { timeout: 20000 });
   expect(app.texts()).toContain("自选股票");

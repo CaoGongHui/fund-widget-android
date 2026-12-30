@@ -1,5 +1,5 @@
 // The board keeps market data independent of the selected tab and filter.
-import { Scroll, Text, View, computed, effect, signal, createAnimatedValue, reduceMotion } from 'nsh';
+import { PanResponder, Scroll, Text, View, computed, effect, signal, createAnimatedValue, reduceMotion } from 'nsh';
 import { Sparkline } from 'fin-ui';
 import { groups, groupNames, splitQuotes, type Group } from '../core/board';
 import { trendFor } from '../app/trends';
@@ -410,17 +410,8 @@ function QuoteList() {
       style={{ flex: 1, minHeight: 0 }} contentStyle={{ flexGrow: 1, paddingHorizontal: PAGE_PAD, paddingBottom: 10, paddingTop: 6 }}
       refreshing={s().refreshing} onRefresh={() => refreshFromPull()} scrollbar={false}>
       <View testID="board-summary" style={{ backgroundColor: palette().surface, backgroundImage: palette().summaryGradient,
-        borderRadius: 20, borderWidth: 1, borderColor: palette().surfaceBorder, padding: 14, gap: 10 }}>
+        borderRadius: 16, borderWidth: 1, borderColor: palette().surfaceBorder, padding: 10, gap: 5 }}>
         <ProfitSummary />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={labelStyle(15, palette().foreground, 600)}>{s().captionText}</Text>
-          <If when={filter() !== 'all' && !filtersOpen()} else={
-            <Text style={labelStyle(12, palette().muted)}>{s().buckets.pending.length ? `${s().buckets.pending.length} 只待更新` : `共 ${s().count} 只`}</Text>
-          }>
-            <FilterChip testID="applied-filter" label="筛选" size="sm" valueText={groupNames[filter() as Group]}
-              clearButtonAccessibilityLabel="清除筛选" onPress={() => filtersOpen.set(true)} onClear={() => filter.set('all')} />
-          </If>
-        </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Each of={groups.slice(0, 3)} key={(g) => g}>{(g) => (
             <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, alignItems: 'center', gap: 5 }}>
@@ -429,6 +420,15 @@ function QuoteList() {
             </View>
           )}</Each>
         </View>
+      </View>
+      <View style={{ height: 42, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={labelStyle(15, palette().foreground, 600)}>{s().captionText}</Text>
+        <If when={filter() !== 'all' && !filtersOpen()} else={
+          <Text style={labelStyle(12, palette().muted)}>{s().buckets.pending.length ? `${s().buckets.pending.length} 只待更新` : `共 ${s().count} 只`}</Text>
+        }>
+          <FilterChip testID="applied-filter" label="筛选" size="sm" valueText={groupNames[filter() as Group]}
+            clearButtonAccessibilityLabel="清除筛选" onPress={() => filtersOpen.set(true)} onClear={() => filter.set('all')} />
+        </If>
       </View>
       <If when={!s().visible.length}>
         <Button variant="ghost" testID="reset-filter" onPress={() => filter.set('all')} style={{ height: 64 }}>
@@ -534,6 +534,25 @@ function FooterStatus() {
 }
 
 export function MainView() {
+  const swipe = PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) => {
+      const dx = Math.abs(gesture.dx);
+      const dy = Math.abs(gesture.dy);
+      return dx > 14 && dx > dy * 1.25;
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      if (Math.abs(gesture.dx) < 64) return;
+      const next = gesture.dx < 0 ? 'stocks' : 'funds';
+      if (activeTab() !== next) {
+        try { Haptics.selection(); } catch { /* optional on this device */ }
+        activeTab.set(next);
+        filter.set('all');
+        closeFilters();
+      }
+    },
+    onPanResponderTerminationRequest: () => true,
+    onShouldBlockNativeResponder: () => false,
+  });
   const listOpacity = createAnimatedValue(1);
   const listShift = createAnimatedValue(0);
   let firstTab = true;
@@ -555,7 +574,7 @@ export function MainView() {
     <View style={{ flex: 1, minHeight: 0 }}>
       <Header />
       <UpdateBanner />
-      <View testID="tab-content" style={{ flex: 1, minHeight: 0, opacity: listOpacity, translate: [0, listShift] }}>
+      <View testID="tab-content" {...swipe.panHandlers} style={{ flex: 1, minHeight: 0, opacity: listOpacity, translate: [0, listShift] }}>
         <Watchlist />
       </View>
       <FooterStatus />

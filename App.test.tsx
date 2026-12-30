@@ -8,6 +8,50 @@ import { expectedNavDate } from "./src/core/time";
 const APP = "./App.tsx";
 const PHONE = { width: 390, height: 844 };
 
+test('小屏无动画：切换、收起筛选、清空搜索、添加和下滑关闭', async () => {
+  const app = await open(APP, {
+    width: 320, height: 680, reducedMotion: true,
+    storage: { 'fundwidget.android.config': JSON.stringify({ ...defaultConfig(), funds: [], stocks: ['1.600619'] }) },
+    network: { '*': ({ url }) => {
+      if (url.includes('searchapi.eastmoney.com')) return { body: { QuotationCodeTable: { Data: [
+        { Classify: 'AStock', QuoteID: '1.600519', Code: '600519', Name: '贵州茅台' },
+      ] } } };
+      if (url.includes('ulist.np')) return { body: { data: { diff: [
+        { f2: 10, f3: 2, f4: 0.2, f12: '600619', f13: 1, f14: '海立股份', f124: 1798500000 },
+        { f2: 1400, f3: -1, f4: -14, f12: '600519', f13: 1, f14: '贵州茅台', f124: 1798500000 },
+      ] } } };
+      return { status: 500, body: '' };
+    } },
+  });
+  await app.waitFor('text:海立股份');
+  const tab = app.layout('id:tab-stocks')!;
+  const funnel = app.layout('id:filter-btn')!;
+  expect(tab.x + tab.width).toBeLessThanOrEqual(funnel.x + 1);
+  await app.press('id:filter-btn');
+  await app.press('id:filter-negative');
+  expect(app.shows('id:reset-filter')).toBe(true);
+  expect(app.shows('id:filter-all')).toBe(false);
+  await app.press('label:清除筛选');
+  await app.longPress('id:row-stock-600619');
+  await app.drag('id:row-sheet', { x: 0, y: 150 });
+  await app.waitUntil(() => !app.shows('id:row-sheet'));
+  await app.press('id:add-btn');
+  await app.type('id:search-input', '600');
+  await app.press('id:search-clear');
+  expect(app.shows('id:search-clear')).toBe(false);
+  await app.type('id:search-input', '茅台');
+  await app.waitFor('text:贵州茅台');
+  await app.press('text:贵州茅台');
+  await app.waitFor('text:已添加');
+  await app.back();
+  await app.waitFor('id:row-stock-600519');
+  expect(app.accessibility('id:tab-stocks')?.label).toContain('股票，2 只');
+  await app.press('id:tab-funds');
+  await app.waitFor('id:empty-add-btn');
+  await app.press('id:empty-add-btn');
+  await app.waitFor('id:search-input');
+}, 30000);
+
 test('fin-ui 股票分时与部分持仓：缺价不记为零，隐私模式不泄露收益', async () => {
   const now = new Date('2026-12-28T06:00:00Z');
   const cfg = { ...defaultConfig(), theme: 'dark', redUp: false, funds: [], stocks: ['1.600619', '1.600519'],
@@ -76,6 +120,10 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
   await resumed.longPress('id:row-fund-288001');
   await resumed.press('id:sheet-position');
   await resumed.press('id:position-clear');
+  await resumed.back();
+  await resumed.waitUntil(() => !resumed.shows('id:position-confirm-clear'));
+  expect(resumed.shows('id:position-panel')).toBe(true);
+  await resumed.press('id:position-clear');
   await resumed.press('id:position-confirm-clear');
   await resumed.waitFor('id:row-fund-288001');
   expect(resumed.shows('id:profit-CNY')).toBe(false);
@@ -84,27 +132,24 @@ test('持仓按市值或股数保存、隐私重启恢复、清除和走势缓�
 test("看板加载个人自选，手机布局的触控尺寸与标签切换都正确", async () => {
   const app = await open(APP, { ...PHONE, network: "live" });
   await app.waitFor("id:row-fund-288001", { timeout: 30000 });
-  expect(app.texts()).toContain("自选行情");
+  expect(app.shows("id:market-status")).toBe(true);
   expect(app.texts()).toContain("华夏经典混合");
   expect(app.texts()).toContain("自选基金");
-  expect(app.texts()).toContain("基金 · 6");
-  expect(app.texts()).toContain("股票 · 6");
+  expect(app.accessibility('id:tab-funds')?.label).toContain('基金，6 只');
+  expect(app.accessibility('id:tab-stocks')?.label).toContain('股票，6 只');
   expect(app.texts()).toContain("点按看详情 · 长按可移出");
   expect(app.accessibility("id:tab-funds")?.selected).toBe(true);
   expect(app.accessibility("id:tab-stocks")?.selected).toBe(false);
 
-  // Native icon targets and sliding segmented control.
+  // One compact toolbar, without the separate page title.
   const add = app.layout("id:add-btn")!;
   expect(add.width).toBeGreaterThanOrEqual(42);
   expect(add.height).toBeGreaterThanOrEqual(42);
   const tab = app.layout("id:tab-funds")!;
   expect(tab.height).toBeGreaterThanOrEqual(44);
   expect(app.shows("id:board-summary")).toBe(true);
-  expect(app.shows("id:tab-indicator")).toBe(true);
   expect(app.shows("id:tab-content")).toBe(true);
-  const ind = app.layout("id:tab-indicator")!;
-  expect(Math.abs(ind.width - tab.width)).toBeLessThan(1);
-  expect(ind.y).toBe(tab.y);
+  expect(Math.abs(tab.y - add.y)).toBeLessThan(6);
   const row = app.layout("id:row-fund-288001")!;
   expect(row.height).toBeGreaterThanOrEqual(60);
   expect(row.width).toBeGreaterThanOrEqual(340);
@@ -116,7 +161,12 @@ test("看板加载个人自选，手机布局的触控尺寸与标签切换都�
   await app.press("id:filter-btn");
   await app.press("id:filter-pending");
   await app.waitUntil(() => !app.shows("id:row-fund-288001"));
-  await app.press("id:filter-all");
+  expect(app.shows('id:filter-all')).toBe(false);
+  expect(app.shows('id:applied-filter')).toBe(true);
+  await app.press('id:filter-btn');
+  await app.press('id:filter-btn');
+  expect(app.shows('id:filter-negative')).toBe(false);
+  await app.press('label:清除筛选');
   await app.waitFor("id:row-fund-288001");
 
   await app.press("id:tab-stocks");
@@ -202,21 +252,17 @@ test("长按列表行打开操作面板：先看详情、再移出自选；取�
   await app.waitUntil(() => !app.shows("id:row-sheet"));
   expect(app.texts()).not.toContain("移出自选");
 
-  // Tapping inside the sheet (its blank header area) keeps it open; tapping
-  // the dimmed blank area above it closes it.
+  // The native sheet owns the pan gesture and backdrop.
   await app.longPress("id:row-fund-288001");
   await app.waitFor("id:row-sheet");
-  await app.press("id:row-sheet", { position: { x: 180, y: 40 } });
-  await app.wait(200);
-  expect(app.shows("id:row-sheet")).toBe(true);
-  await app.press("id:sheet-backdrop", { position: { x: 120, y: 60 } });
+  await app.drag('id:row-sheet', {x: 0, y: 145});
   await app.waitUntil(() => !app.shows("id:row-sheet"));
 
   await app.longPress("id:row-fund-288001");
   await app.waitFor("id:row-sheet");
   await app.press("id:sheet-remove");
   await app.waitUntil(() => !app.shows("id:row-fund-288001") && app.shows("id:row-fund-008163"));
-  expect(app.texts()).toContain("基金 · 5");
+  expect(app.accessibility('id:tab-funds')?.label).toContain('基金，5 只');
   await app.waitUntil(() => app.texts().includes("已移除「华夏经典混合」"));
   await app.waitUntil(() => {
     const raw = app.storage()["fundwidget.android.config"];
@@ -250,7 +296,7 @@ test("搜索页添加股票，返回后出现在自选股票列表且计数加�
   await app.back();
   await app.waitFor("id:row-stock-600519", { timeout: 20000 });
   await app.waitUntil(() => app.texts().includes("贵州茅台"), { timeout: 20000 });
-  expect(app.texts()).toContain("股票 · 7");
+  expect(app.accessibility('id:tab-stocks')?.label).toContain('股票，7 只');
   expect(app.texts()).toContain("贵州茅台");
 }, 150000);
 
@@ -267,7 +313,7 @@ test("底部刷新按钮触发一次完整刷新，状态栏显示更新时间�
   }, { timeout: 15000 });
   expect(app.texts().some((t) => t.includes("秒后刷新") || t.includes("即将刷新") || t.includes("休市不自动刷新") || t.includes("等待晚间净值"))).toBe(true);
   expect(app.texts().join("|")).not.toBe("");
-  expect(before).toContain("自选行情");
+  expect(before).toContain("基金");
 }, 90000);
 
 test("暖启动先用上次行情点亮看板，并跳过当期官方净值请求", async () => {

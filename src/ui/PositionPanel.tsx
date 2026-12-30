@@ -1,9 +1,13 @@
 import { Scroll, Text, View, computed, signal } from 'nsh';
-import { Button, Input } from 'nsh/base';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button, Field, FieldDescription, FieldError,
+  FieldLabel, Input, InputGroup, InputGroupAddon, Tabs, TabsList, TabsTrigger,
+} from 'nsh-ui';
 import { currency, currentPrice } from '../core/profit';
 import type { FundView, StockView } from '../core/types';
 import { IconButton } from './primitives';
-import { dangerTint, goldAlpha, labelStyle, numStyle, palette } from './theme';
+import { accentTint, labelStyle, numStyle, palette } from './theme';
 
 interface PositionProps {
   entry: FundView | StockView;
@@ -27,7 +31,6 @@ export function PositionPanel(props: PositionProps) {
   const displayPrice = price === null ? '--' : price.toFixed(stock ? 4 : 6).replace(/(\.\d{2,}?)0+$/, '$1');
   const existing = props.units > 0;
   const byAmount = signal(false);
-  const confirmClear = signal(false);
   // Separate drafts: switching tabs must not reinterpret shares as currency or round-trip a saved quantity.
   const unitsDraft = signal(existing ? unitText(props.units) : '');
   const amountDraft = signal('');
@@ -52,15 +55,15 @@ export function PositionPanel(props: PositionProps) {
   });
 
   function save() {
-    if (!confirmClear() && result().units > 0) props.onSave(result().units);
+    if (result().units > 0) props.onSave(result().units);
   }
 
   return (
     <View testID="position-panel" style={{ flex: 1, minHeight: 0 }}>
       <View style={{ height: 60, flexShrink: 0, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12 }}>
         <IconButton testID="position-back" icon="arrowLeft" label="取消并返回" onPress={() => props.onClose()}
-          color={palette().gold} background={goldAlpha(0.09)} style={{ borderRadius: 22 }} />
-        <Text style={labelStyle(20, palette().ivory, 700, 28)}>编辑持仓</Text>
+          color={palette().accentText} background={accentTint(0.09)} style={{ borderRadius: 22 }} />
+        <Text style={labelStyle(20, palette().foreground, 700, 28)}>编辑持仓</Text>
       </View>
       <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
@@ -68,65 +71,52 @@ export function PositionPanel(props: PositionProps) {
           borderWidth: 1, borderColor: palette().surfaceBorder }}>
           <Text style={labelStyle(17, palette().name, 600, 24)}>{q.name || q.code}</Text>
           <Text style={labelStyle(13, palette().meta, 400, 18)}>{q.code} · {money}</Text>
-          <Text style={{ ...numStyle(24, 600, palette().gold), marginTop: 6 }}>{displayPrice}</Text>
+          <Text style={{ ...numStyle(24, 600, palette().accentText), marginTop: 6 }}>{displayPrice}</Text>
           <Text style={labelStyle(12, palette().meta, 400, 18)}>{basis}</Text>
         </View>
         <View style={{ padding: 14, gap: 12, borderRadius: 18, backgroundColor: palette().surface }}>
-          <View style={{ flexDirection: 'row', borderRadius: 14, backgroundColor: goldAlpha(0.07), padding: 4 }}>
-            <Each of={['units', 'amount']} key={(mode) => mode}>{(mode) => (
-              <Button testID={`position-${mode()}`} role="tab" selected={byAmount() === (mode() === 'amount')}
-                onPress={() => { confirmClear.set(false); byAmount.set(mode() === 'amount'); }}
-                style={{ flex: 1, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: byAmount() === (mode() === 'amount') ? palette().primaryBg : 'transparent' }}>
-                <Text style={labelStyle(14, byAmount() === (mode() === 'amount') ? palette().primaryText : palette().muted, 600)}>
-                  {mode() === 'amount' ? '按金额' : `按${quantity}`}
+          <Tabs value={byAmount() ? 'amount' : 'units'} onChange={({ value }) => byAmount.set(value === 'amount')}>
+            <TabsList role="radiogroup" accessibilityLabel="持仓录入方式" size="lg" class="w-full">
+              <TabsTrigger testID="position-units" value="units" class="flex-1">{`按${quantity}`}</TabsTrigger>
+              <TabsTrigger testID="position-amount" value="amount" class="flex-1">按金额</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Field invalid={Boolean(result().error)}>
+            <FieldLabel>{byAmount() ? '持仓市值' : `持有${quantity}`}</FieldLabel>
+            <InputGroup size="lg">
+              {/* A controlled string keeps the original decimals, even on blur. */}
+              <Input testID="position-input" value={draft()} keyboardType="decimal-pad" returnKeyType="done" selectTextOnFocus
+                autoComplete="off" autoCorrect={false} placeholder={byAmount() ? '0.00' : '0'}
+                accessibilityLabel={byAmount() ? `持仓市值，${money}` : `持有${quantity}`}
+                onChange={({ value }) => (byAmount() ? amountDraft : unitsDraft).set(value)} />
+              <InputGroupAddon align="inlineEnd">{byAmount() ? money : unit}</InputGroupAddon>
+            </InputGroup>
+            <View testID="position-preview">
+              <If when={result().error} else={
+                <Text style={labelStyle(13, palette().accentText, 500, 20)}>
+                  {result().preview || `请输入${byAmount() ? '持仓市值' : `持有${quantity}`}`}
                 </Text>
-              </Button>
-            )}</Each>
-          </View>
-          <Text style={labelStyle(14, palette().name, 600)}>{byAmount() ? '持仓市值' : `持有${quantity}`}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8, borderRadius: 12,
-            backgroundColor: palette().inputBg, borderWidth: 1, borderColor: result().error ? palette().danger : palette().inputBorder }}
-            focusWithinStyle={{ borderColor: palette().inputFocusBorder }}>
-            <Input testID="position-input" value={draft()} keyboardType="decimal-pad" returnKeyType="done" selectTextOnFocus
-              autoComplete="off" autoCorrect={false} placeholder={byAmount() ? '0.00' : '0'}
-              accessibilityLabel={byAmount() ? `持仓市值，${money}` : `持有${quantity}`}
-              onChange={(e: { value: string }) => { confirmClear.set(false); (byAmount() ? amountDraft : unitsDraft).set(e.value); }}
-              style={{ flex: 1, minWidth: 0, height: 52, padding: 0, borderWidth: 0, color: palette().inputText,
-                backgroundColor: 'transparent', placeholderColor: palette().placeholder, caretColor: palette().gold, fontSize: 21 }} />
-            <Text style={labelStyle(14, palette().muted, 500)}>{byAmount() ? money : unit}</Text>
-          </View>
-          <Text testID="position-preview" style={labelStyle(13, result().error ? palette().danger : palette().gold, 500, 20)}>
-            {result().error || result().preview || `请输入${byAmount() ? '持仓市值' : `持有${quantity}`}`}
-          </Text>
-          <Text style={labelStyle(12.5, palette().muted, 400, 19)}>
-            {byAmount() ? `请填上方报价对应的市值，不是买入成本。按该价格换算并保存${quantity}，之后不会随价格重新换算。` : `填写实际持有的${quantity}，可保留 6 位小数。持仓仅保存在本机。`}
-          </Text>
-        </View>
-        <If when={confirmClear()} else={
-          <View style={{ gap: 8 }}>
-            <Button testID="position-save" disabled={!result().units} onPress={save} activeStyle={{ opacity: 0.8 }}
-              style={{ height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette().primaryBg, opacity: result().units ? 1 : 0.45 }}>
-              <Text style={labelStyle(16, palette().primaryText, 600)}>保存持仓</Text>
-            </Button>
-            <If when={existing}>
-              <Button testID="position-clear" onPress={() => confirmClear.set(true)} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={labelStyle(14, palette().danger, 500)}>清除持仓</Text>
-              </Button>
-            </If>
-          </View>
-        }>
-          <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: palette().surface }}>
-            <Text style={labelStyle(14, palette().ivory, 500, 21)}>清除这笔持仓？该标的仍会保留在自选中。</Text>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button testID="position-cancel-clear" onPress={() => confirmClear.set(false)} style={{ flex: 1, height: 44, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={labelStyle(14, palette().gold, 600)}>取消</Text>
-              </Button>
-              <Button testID="position-confirm-clear" onPress={() => props.onSave(0)} style={{ flex: 1, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: dangerTint(0.1) }}>
-                <Text style={labelStyle(14, palette().danger, 600)}>确认清除</Text>
-              </Button>
+              }><FieldError>{result().error}</FieldError></If>
             </View>
-          </View>
+            <FieldDescription>
+              {byAmount() ? `请填上方报价对应的市值，不是买入成本。按该价格换算并保存${quantity}，之后不会随价格重新换算。` : `填写实际持有的${quantity}，可保留 6 位小数。持仓仅保存在本机。`}
+            </FieldDescription>
+          </Field>
+        </View>
+        <Button testID="position-save" size="lg" class="w-full" disabled={!result().units} onPress={save}>保存持仓</Button>
+        <If when={existing}>
+          <AlertDialog trigger={<Button testID="position-clear" size="lg" variant="ghost" class="w-full text-destructive">清除持仓</Button>}>
+            <AlertDialogContent size="sm">
+              <AlertDialogHeader>
+                <AlertDialogTitle>清除这笔持仓？</AlertDialogTitle>
+                <AlertDialogDescription>{`「${q.name || q.code}」的持仓数量将被清除，该标的仍会保留在自选中。`}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel testID="position-cancel-clear">取消</AlertDialogCancel>
+                <AlertDialogAction testID="position-confirm-clear" variant="destructive" onPress={() => props.onSave(0)}>确认清除</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </If>
       </Scroll>
     </View>

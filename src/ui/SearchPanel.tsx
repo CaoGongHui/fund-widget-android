@@ -2,7 +2,11 @@
 // a mode line, and a flat result list where tapping a row adds it.
 import { Scroll, Text, View, computed, signal, cleanup } from 'nsh';
 import type { ViewStyle, TextStyle } from 'nsh';
-import { Button, Input } from 'nsh/base';
+import { Button as RowButton } from 'nsh/base';
+import {
+  Button, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle,
+  Input, InputGroup, InputGroupAddon, InputGroupButton, Skeleton, Spinner,
+} from 'nsh-ui';
 import { config, showToast } from '../app/state';
 import { addFund, addStock } from '../app/actions';
 import { errorText } from '../app/market';
@@ -10,7 +14,7 @@ import { searchFunds, searchStocks } from '../core/fundApi';
 import type { FundSearchResult, StockSearchResult } from '../core/types';
 import { closeOverlay, searchAdding, searchFor } from './ui-state';
 import { Icon, IconButton } from './primitives';
-import { FONT_NUM, FONT_UI, dangerTint, goldAlpha, ink, labelStyle, numStyle, palette, successTint, warningTint } from './theme';
+import { FONT_UI, dangerTint, accentTint, ink, labelStyle, palette, successTint } from './theme';
 
 type Entry =
   | { kind: 'fund'; code: string; name: string; type: string; direct?: boolean }
@@ -64,12 +68,12 @@ function resultState(entry: Entry) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: added || pending ? successTint(0.11) : goldAlpha(0.12),
+      backgroundColor: added || pending ? successTint(0.11) : accentTint(0.12),
     } as ViewStyle,
-    actionColor: added || pending ? p.success : p.gold,
+    actionColor: added || pending ? p.success : p.accentText,
     actionLabel: added ? '已添加' : pending ? '添加中…' : '添加',
     aria: `${displayName}，${added ? '已添加' : pending ? '正在添加' : '点击添加'}`,
-    focusColor: p.goldSoft,
+    focusColor: p.focusRing,
   };
 }
 
@@ -77,7 +81,7 @@ function ResultRow(props: { entry: Entry; onAdd: (e: Entry) => void }) {
   const s = computed(() => resultState(props.entry));
   return (
     <View style={{ width: '100%' }}>
-      <Button
+      <RowButton
         testID={`result-${s().key}`}
         disabled={s().disabled}
         accessibilityLabel={s().aria}
@@ -93,120 +97,66 @@ function ResultRow(props: { entry: Entry; onAdd: (e: Entry) => void }) {
         </View>
         <View style={s().actionStyle}>
           {s().pending && !s().added
-            ? <Icon name="refresh" size={13} color={s().actionColor} style={{ animationName: 'spin', animationDuration: 800, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }} />
+            ? <Spinner size="sm" accessibilityLabel="正在添加" />
             : <Icon name={s().added ? 'check' : 'plus'} size={14} color={s().actionColor} />}
           <Text allowFontScaling={false} style={{ ...labelStyle(13, s().actionColor, 600, 18), letterSpacing: 0.1 }}>{s().actionLabel}</Text>
         </View>
-      </Button>
+      </RowButton>
       <View style={{ height: 1, marginHorizontal: PAGE_PAD, backgroundColor: s().hairline }} />
     </View>
   );
 }
 
-function hintState(isFunds: boolean) {
-  const p = palette();
-  return {
-    examples: isFunds ? ['005827', '沪深300', 'YFDLC'] : ['600519', '茅台', 'gzmt', 'AAPL'],
-    orbit: {
-      width: 60,
-      height: 60,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: p.emptyOrbitBg,
-      backgroundImage: p.emptyOrbitGlow,
-      borderWidth: 1,
-      borderColor: p.emptyOrbitBorder,
-    } as ViewStyle,
-    orbitIcon: p.goldSoft,
-    title: isFunds ? '搜索基金' : '搜索股票',
-    desc: isFunds ? '输入 6 位基金代码、基金名称或拼音首字母，点一下结果就会加入自选。' : '输入股票代码、名称或拼音首字母，A股、港股和美股都可以添加。',
-    titleColor: p.hintTitle,
-    descColor: p.hintDesc,
-    chipBg: ink(0.05),
-    chipBorder: ink(0.07),
-    chipText: p.exampleText,
-  };
-}
-
-function Hint(props: { isFunds: boolean }) {
-  const s = computed(() => hintState(props.isFunds));
+function Hint(props: { isFunds: boolean; onExample: (value: string) => void }) {
+  const examples = props.isFunds ? ['005827', '沪深300', 'YFDLC'] : ['600519', '茅台', 'gzmt', 'AAPL'];
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 26, paddingBottom: 48 }}>
-      <View style={s().orbit}>
-        <Icon name="search" size={24} color={s().orbitIcon} />
-      </View>
-      <Text allowFontScaling={false} style={{ marginTop: 16, ...labelStyle(15, s().titleColor, 600, 22) }}>{s().title}</Text>
-      <Text allowFontScaling={false} style={{ marginTop: 7, maxWidth: 270, textAlign: 'center', ...labelStyle(13, s().descColor, 400, 20) }}>{s().desc}</Text>
-      <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-        <Each of={s().examples} key={(x) => x}>{(item) => (
-          <View style={{ height: 30, paddingHorizontal: 11, borderRadius: 9, backgroundColor: s().chipBg, borderWidth: 1, borderColor: s().chipBorder, alignItems: 'center', justifyContent: 'center' }}>
-            <Text allowFontScaling={false} style={{ ...numStyle(12.5, 500, s().chipText), lineHeight: 18, letterSpacing: 0.25 }}>{item()}</Text>
-          </View>
-        )}</Each>
-      </View>
-    </View>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><Icon name="search" size={24} color={palette().accentText} /></EmptyMedia>
+        <EmptyTitle>{props.isFunds ? '搜索基金' : '搜索股票'}</EmptyTitle>
+        <EmptyDescription>输入代码、名称或拼音首字母，点选搜索结果即可加入自选。</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+          <Each of={examples} key={(x) => x}>{(item) => (
+            <Button variant="outline" size="sm" accessibilityLabel={`搜索 ${item()}`} onPress={() => props.onExample(item())}>{item()}</Button>
+          )}</Each>
+        </View>
+      </EmptyContent>
+    </Empty>
   );
 }
 
 function SkeletonRows() {
-  const s = computed(() => {
-    const p = palette();
-    return {
-      strong: p.skeletonStrong,
-      soft: p.skeletonSoft,
-      hairline: p.isLight ? 'rgba(42,62,88,0.08)' : 'rgba(255,255,255,0.055)',
-    };
-  });
   return (
     <View>
-      <Each of={[1, 2, 3, 4]}>{(n) => (
-        <View>
-          <View style={{ height: 66, paddingHorizontal: PAGE_PAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ width: '46%', gap: 8 }}>
-              <View style={{ width: '70%', height: 14, borderRadius: 7, backgroundColor: s().strong, animationName: 'pulse', animationDuration: 1200, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }} />
-              <View style={{ width: '52%', height: 10, borderRadius: 5, backgroundColor: s().soft }} />
-            </View>
-            <View style={{ width: 68, height: 34, borderRadius: 10, backgroundColor: s().soft }} />
+      <Each of={[1, 2, 3, 4]}>{() => (
+        <View style={{ height: 66, paddingHorizontal: PAGE_PAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: '46%', gap: 8 }}>
+            <Skeleton style={{ width: '70%', height: 14 }} />
+            <Skeleton style={{ width: '52%', height: 10 }} />
           </View>
-          <View style={{ height: 1, marginHorizontal: PAGE_PAD, backgroundColor: s().hairline }} />
+          <Skeleton style={{ width: 68, height: 34 }} />
         </View>
       )}</Each>
     </View>
   );
 }
 
-function messageState(tone: 'empty' | 'error') {
-  const p = palette();
-  const error = tone === 'error';
-  return {
-    orbit: {
-      width: 60,
-      height: 60,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: error ? warningTint(0.09) : ink(0.045),
-      borderWidth: 1,
-      borderColor: error ? warningTint(0.18) : ink(0.08),
-    } as ViewStyle,
-    icon: error ? 'alert' : 'search',
-    iconColor: error ? p.warning : p.iconStrong,
-    titleColor: p.hintTitle,
-    descColor: p.hintDesc,
-  };
-}
-
-function Message(props: { tone: 'empty' | 'error'; title: string; desc: string }) {
-  const s = computed(() => messageState(props.tone));
+function Message(props: { tone: 'empty' | 'error'; title: string; desc: string; onAction: () => void }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 26, paddingBottom: 48 }}>
-      <View style={s().orbit}>
-        <Icon name={s().icon as any} size={24} color={s().iconColor} />
-      </View>
-      <Text allowFontScaling={false} style={{ marginTop: 16, ...labelStyle(15, s().titleColor, 600, 22) }}>{props.title}</Text>
-      <Text allowFontScaling={false} style={{ marginTop: 7, maxWidth: 270, textAlign: 'center', ...labelStyle(13, s().descColor, 400, 20) }}>{props.desc}</Text>
-    </View>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon name={props.tone === 'error' ? 'alert' : 'search'} size={24} color={props.tone === 'error' ? palette().warning : palette().accentText} />
+        </EmptyMedia>
+        <EmptyTitle>{props.title}</EmptyTitle>
+        <EmptyDescription>{props.desc}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" onPress={() => props.onAction()}>{props.tone === 'error' ? '重试' : '清空搜索'}</Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -215,52 +165,12 @@ function searchChrome() {
   return {
     backColor: p.iconStrong,
     backBg: ink(0.048),
-    backHover: ink(0.09),
     backBorder: ink(p.isLight ? 0.09 : 0.055),
-    titleColor: p.ivory,
     subtitleColor: p.section,
-    box: {
-      flex: 1,
-      minWidth: 0,
-      height: 46,
-      paddingLeft: 12,
-      paddingRight: 6,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      borderRadius: 14,
-      backgroundColor: p.inputBg,
-      borderWidth: 1,
-      borderColor: p.inputBorder,
-    } as ViewStyle,
-    boxFocus: {
-      borderColor: p.inputFocusBorder,
-      backgroundColor: p.inputFocusBg,
-      boxShadow: `0 0 0 3px ${p.inputFocusRing}`,
-    } as ViewStyle,
     searchIcon: p.searchIcon,
-    inputStyle: {
-      flex: 1,
-      minWidth: 0,
-      height: 44,
-      padding: 0,
-      margin: 0,
-      borderWidth: 0,
-      backgroundColor: 'transparent',
-      fontFamily: FONT_UI,
-      fontSize: 15,
-      color: p.inputText,
-      placeholderColor: p.placeholder,
-      caretColor: p.gold,
-      letterSpacing: 0.15,
-    } as TextStyle,
-    clearColor: p.iconMuted,
-    clearHover: ink(0.08),
     errorTextColor: p.isLight ? p.danger : p.toastErrorText,
     errorBg: dangerTint(0.085),
     errorBorder: dangerTint(0.16),
-    focusColor: p.goldSoft,
-    divider: ink(p.isLight ? 0.085 : 0.06),
   };
 }
 
@@ -300,7 +210,7 @@ export function SearchPanel() {
     showError: !loading() && Boolean(error()),
     showNoResult: !loading() && !error() && Boolean(query().trim()) && entries().length === 0,
     errorText: error() || '',
-    hasQuery: query().trim().length > 0,
+    hasQuery: query().length > 0,
   }));
 
   async function doSearch(my: number, raw: string): Promise<void> {
@@ -348,6 +258,11 @@ export function SearchPanel() {
       timer = null;
       void doSearch(my, value.trim());
     }, 260);
+  }
+
+  function clearSearch() {
+    handleInput('');
+    inputRef?.focus();
   }
 
   async function addEntry(entry: Entry): Promise<void> {
@@ -401,15 +316,14 @@ export function SearchPanel() {
           icon="arrowLeft"
           label="返回行情列表"
           onPress={close}
-          size={42}
+          size={44}
           iconSize={20}
           background={chrome().backBg}
-          hoverBackground={chrome().backHover}
           color={chrome().backColor}
           style={{ borderRadius: 14, borderWidth: 1, borderColor: chrome().backBorder }}
         />
-        <View style={chrome().box} focusWithinStyle={chrome().boxFocus}>
-          <Icon name="search" size={18} color={chrome().searchIcon} />
+        <InputGroup size="lg" style={{ flex: 1, minWidth: 0 }}>
+          <InputGroupAddon><Icon name="search" size={18} color={chrome().searchIcon} /></InputGroupAddon>
           <Input
             testID="search-input"
             ref={(node: { focus(): void } | null) => { inputRef = node; }}
@@ -417,19 +331,20 @@ export function SearchPanel() {
             value={query()}
             onChange={(e: { value: string }) => handleInput(e.value)}
             onSubmit={() => submitFirst()}
-            onKeyDown={(e: { key: string }) => {
+            onKeyPress={(e: { key: string }) => {
               if (e.key === 'Escape') close();
             }}
             accessibilityLabel={isFunds ? '搜索基金' : '搜索股票'}
             autoCorrect={false}
             autoCapitalize="none"
             placeholder={placeholder()}
-            style={chrome().inputStyle}
           />
           {viewState().hasQuery ? (
-            <IconButton icon="x" label="清空搜索" onPress={() => { handleInput(''); inputRef?.focus(); }} size={34} iconSize={15} color={chrome().clearColor} hoverBackground={chrome().clearHover} style={{ borderRadius: 10 }} />
+            <InputGroupAddon align="inlineEnd">
+              <InputGroupButton testID="search-clear" iconOnly icon="x" accessibilityLabel="清空搜索" onPress={clearSearch} />
+            </InputGroupAddon>
           ) : null}
-        </View>
+        </InputGroup>
       </View>
 
       <View style={{ flexShrink: 0, height: 34, paddingHorizontal: PAGE_PAD, flexDirection: 'row', alignItems: 'center', paddingTop: 8 }}>
@@ -438,13 +353,13 @@ export function SearchPanel() {
 
       <View style={{ flex: 1, minHeight: 0 }}>
         {viewState().showHint
-          ? <Hint isFunds={isFunds} />
+          ? <Hint isFunds={isFunds} onExample={handleInput} />
           : viewState().showLoading
             ? <SkeletonRows />
             : viewState().showError
-              ? <Message tone="error" title="搜索暂时不可用" desc={`${viewState().errorText}。请检查网络后再试一次。`} />
+              ? <Message tone="error" title="搜索暂时不可用" desc={`${viewState().errorText}。请检查网络后再试一次。`} onAction={() => handleInput(query())} />
               : viewState().showNoResult
-                ? <Message tone="empty" title={`没有找到匹配的${isFunds ? '基金' : '股票'}`} desc={isFunds ? '换个名称或拼音首字母试试，也可以直接输入完整的 6 位基金代码。' : '换个关键词试试，例如股票代码、股票简称或拼音首字母。'} />
+                ? <Message tone="empty" title={`没有找到匹配的${isFunds ? '基金' : '股票'}`} desc={isFunds ? '换个名称或拼音首字母试试，也可以直接输入完整的 6 位基金代码。' : '换个关键词试试，例如股票代码、股票简称或拼音首字母。'} onAction={clearSearch} />
                 : (
                   <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingBottom: 6 }} keyboardShouldPersistTaps="always">
                     <Each of={entries()} key={(e: Entry) => entryKey(e)}>{(item) => <ResultRow entry={item()} onAdd={(e) => { void addEntry(e); }} />}</Each>

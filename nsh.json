@@ -39,6 +39,7 @@
     "statusBar": true
   },
   "dependencies": {
-    "fin-ui": "0.11.0"
+    "fin-ui": "0.11.0",
+    "nsh-ui": "0.2"
   }
 }

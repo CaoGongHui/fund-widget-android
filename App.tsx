@@ -1,55 +1,22 @@
 // Entry: the personal watchlist ("自选行情") on Android, an nsh TSX app.
-// The data core, valuation rules and palette are shared with the desktop
-// widget; the shell is designed for a phone: full-screen pages, a top bar,
-// underline tabs, a full-bleed list with pull-to-refresh and a long-press
-// action sheet instead of desktop chrome.
-import { mount, computed, effect, keyboardFrame, lifecycle, safeArea, setColorScheme, setTheme, Text, View } from 'nsh';
+// Both native component libraries share one token map and appearance.
+import { mount, computed, effect, keyboardFrame, lifecycle, safeArea, setColorScheme, setTheme, View } from 'nsh';
 import { BackHandler } from 'nsh/mobile';
 import { bootstrap, refreshOnForeground, savePosition } from './src/app/actions';
 import { startTrends } from './src/app/trends';
 import { positionKey } from './src/core/profit';
 import { PositionPanel } from './src/ui/PositionPanel';
-import { config, configLoaded, toast, rowMenu } from './src/app/state';
+import { config, configLoaded, rowMenu } from './src/app/state';
 import { activeTab, closeOverlay, editing, screen } from './src/ui/ui-state';
-import { MainView, RowSheet, closeFilters } from './src/ui/MainView';
+import { MainView, closeFilters } from './src/ui/MainView';
+import { RowSheet } from './src/ui/RowSheet';
 import { SearchPanel } from './src/ui/SearchPanel';
 import { SettingsPanel } from './src/ui/SettingsPanel';
-import { dangerTint, financeTheme, goldAlpha, labelStyle, pageStyle, palette, successTint } from './src/ui/theme';
-
-function ToastView() {
-  const t = computed(() => {
-    const p = palette();
-    const msg = toast();
-    if (!msg) return null;
-    const error = msg.kind === 'error';
-    const success = msg.kind === 'success';
-    return {
-      text: msg.message,
-      bubbleStyle: {
-        maxWidth: 320,
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: error ? dangerTint(0.32) : success ? successTint(0.32) : goldAlpha(0.28),
-        backgroundColor: p.toastBg,
-      },
-      textStyle: { ...labelStyle(13.5, error ? p.toastErrorText : success ? p.toastSuccessText : p.toastInfoText, 500, 20), textAlign: 'center' as const },
-    };
-  });
-  return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 72, zIndex: 90, alignItems: 'center', pointerEvents: 'none' }}>
-      {t() ? (
-        <View testID="toast" style={t()!.bubbleStyle}>
-          <Text allowFontScaling={false} style={t()!.textStyle}>{t()!.text}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
+import { Toaster } from 'nsh-ui';
+import { appTheme, pageStyle } from './src/ui/theme';
 
 function Shell() {
-  setTheme(financeTheme);
+  setTheme(appTheme);
   startTrends();
   let initialTabDone = false;
   const insets = computed(() => {
@@ -112,7 +79,7 @@ function Shell() {
       {screen() === 'search' ? <View testID="search-panel" style={{ flex: 1, minHeight: 0 }}><SearchPanel /></View> : null}
       {screen() === 'settings' ? <View testID="settings-panel" style={{ flex: 1, minHeight: 0 }}><SettingsPanel /></View> : null}
       <RowSheet />
-      <ToastView />
+      <Toaster visibleToasts={1} offset={{ bottom: 60 }} />
     </View>
   );
 }

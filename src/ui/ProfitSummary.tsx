@@ -26,7 +26,7 @@ export function ProfitSummary() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={labelStyle(14, palette().section, 500)}>{title()}</Text>
         <IconButton testID="privacy-toggle" icon={hidden() ? 'eyeOff' : 'eye'} label={hidden() ? '显示金额' : '隐藏金额'}
-          onPress={() => updateConfig({ hideAmounts: !hidden() })} size={44} iconSize={20} color={palette().gold} />
+          onPress={() => updateConfig({ hideAmounts: !hidden() })} size={44} iconSize={20} color={palette().accentText} />
       </View>
       <If when={!totals().length}>
         <Text style={labelStyle(13, palette().muted, 400, 20)}>长按自选项，按金额或{activeTab() === 'funds' ? '份额' : '股数'}录入持仓</Text>

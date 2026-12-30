@@ -1,5 +1,4 @@
-// Aviation blue on cool white or midnight. Keep the legacy gold* names for
-// accent tokens shared by the board, search, settings and update controls.
+// Shared aviation-blue and midnight theme tokens.
 // Fonts are Android's own families: system sans for text, the same face with
 // tabular figures for numbers.
 import type { ViewStyle, TextStyle, ImageStyle, Theme } from 'nsh';
@@ -13,7 +12,7 @@ export const FONT_NUM = 'sans-serif';
 const DARK = {
   isLight: false,
   text: '#f2f4f8',
-  ivory: '#f4f8ff',
+  foreground: '#f4f8ff',
   name: '#edf1f7',
   value: '#f7fbff',
   soft: '#c2cbd8',
@@ -33,10 +32,10 @@ const DARK = {
   liveDotClosed: '#6d7a8d',
   liveGlow: 'rgba(98,177,255,0.16)',
   liveGlowShadow: 'rgba(98,177,255,0.48)',
-  gold: '#8ac5ff',
-  goldSoft: '#b2d9ff',
-  goldDeep: '#62acff',
-  goldInk: '#081d37',
+  accentText: '#8ac5ff',
+  focusRing: '#b2d9ff',
+  accentStrong: '#62acff',
+  accentInk: '#081d37',
   up: '#ff6677',
   down: '#27d99f',
   flat: '#98a5b7',
@@ -120,7 +119,7 @@ export type Palette = { -readonly [K in keyof typeof DARK]: (typeof DARK)[K] ext
 const LIGHT: Palette = {
   isLight: true,
   text: '#1c2734',
-  ivory: '#17212c',
+  foreground: '#17212c',
   name: '#1b2735',
   value: '#162230',
   soft: '#405064',
@@ -140,10 +139,10 @@ const LIGHT: Palette = {
   liveDotClosed: '#a2acb8',
   liveGlow: 'rgba(45,127,249,0.16)',
   liveGlowShadow: 'rgba(45,127,249,0.38)',
-  gold: '#1664c4',
-  goldSoft: '#1c6dd1',
-  goldDeep: '#124f9e',
-  goldInk: '#ffffff',
+  accentText: '#1664c4',
+  focusRing: '#1c6dd1',
+  accentStrong: '#124f9e',
+  accentInk: '#ffffff',
   up: '#cf2949',
   down: '#0a8f68',
   flat: '#6b7788',
@@ -229,10 +228,8 @@ export const palette = (): Palette => (config().theme === 'light' ? LIGHT : DARK
 export const ink = (alpha: number): string => (palette().isLight ? `rgba(28,48,76,${alpha})` : `rgba(255,255,255,${alpha})`);
 
 /** Accent tint for selected/pinned states. */
-export const goldAlpha = (alpha: number): string => (palette().isLight ? `rgba(34,108,224,${alpha})` : `rgba(138,197,255,${alpha})`);
+export const accentTint = (alpha: number): string => (palette().isLight ? `rgba(34,108,224,${alpha})` : `rgba(138,197,255,${alpha})`);
 
-/** Brighter glow accents. */
-export const warmAlpha = (alpha: number): string => (palette().isLight ? `rgba(45,127,249,${alpha})` : `rgba(178,217,255,${alpha})`);
 
 export const successTint = (alpha: number): string => (palette().isLight ? `rgba(10,143,104,${alpha})` : `rgba(104,221,180,${alpha})`);
 export const dangerTint = (alpha: number): string => (palette().isLight ? `rgba(200,45,70,${alpha})` : `rgba(255,102,119,${alpha})`);
@@ -263,14 +260,27 @@ export const dialogStyle = (): ViewStyle => {
 };
 
 // fin-ui defines price-up as green; the convention prop swaps it for red-up markets.
-function financeTokens(p: Palette) {
+export const motion = { press: 120, fade: 180, panel: 260 };
+function appTokens(p: Palette) {
+  const layer = p.isLight ? '#ffffff' : '#192b40';
+  const selected = p.isLight ? '#e6f1ff' : '#233e5e';
   return {
-    'price-up': p.down, 'price-down': p.up, foreground: p.ivory,
+    background: p.cardBgColor, primary: p.primaryBg, 'primary-foreground': p.primaryText,
+    card: layer, 'card-foreground': p.foreground, popover: layer, 'popover-foreground': p.foreground,
+    secondary: selected, 'secondary-foreground': p.soft, accent: selected, 'accent-foreground': p.accentText,
+    destructive: p.danger, success: p.success, info: p.accentText, ring: p.accentText,
+    input: p.isLight ? '#cbd9ea' : '#425a76', 'tabs-line-indicator': p.accentText,
+    'tabs-trigger-selected-foreground': p.accentText, 'sheet': layer, 'sheet-foreground': p.foreground,
+    'price-up': p.down, 'price-down': p.up, foreground: p.foreground,
     'muted-foreground': p.muted, border: p.isLight ? '#d0e1f4' : '#384e69',
-    'chart-1': p.gold, muted: p.isLight ? '#e1edf9' : '#233952',
+    'chart-1': p.accentText, muted: p.isLight ? '#e1edf9' : '#233952',
   };
 }
-export const financeTheme: Theme = { cssVars: { light: financeTokens(LIGHT), dark: financeTokens(DARK) } };
+export const appTheme: Theme = { cssVars: {
+  theme: { 'touch-target': 44, 'button-radius': 12, 'input-radius': 12, 'card-radius': 16,
+    'sheet-radius': 24, 'sheet-gap': 4, duration: motion.press, 'sheet-duration': motion.panel },
+  light: appTokens(LIGHT), dark: appTokens(DARK),
+} };
 export const priceConvention = (): PriceConvention => config().redUp ? 'red_up' : 'green_up';
 export function directionColor(dir: ChangeDirection) {
   const p = palette();

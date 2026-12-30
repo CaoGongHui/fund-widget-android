@@ -8,6 +8,14 @@
       "checksum": "sha256-7dd3662519698960cace30a12e2bd4753703e757faa39c9f20b8132454b36c53",
       "dir": "fin-ui/0.11.0",
       "module": "fin-ui"
+    },
+    {
+      "name": "nsh-ui",
+      "version": "0.2.0",
+      "source": "crates.io",
+      "checksum": "sha256-83f288b93ff1a918947ec54bd66ef8cbcaa3668360cbf7e37e5492718e92b487",
+      "dir": "nsh-ui/0.2.0",
+      "module": "nsh-ui"
     }
   ]
 }

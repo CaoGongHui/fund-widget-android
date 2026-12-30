@@ -9,7 +9,7 @@
 ## 快速上手
 
 1. **添加自选**：切换到「基金」或「股票」，点右上角的书签加号，搜索代码或名称，点结果添加。基金还支持拼音首字母。
-2. **查看行情**：点漏斗，筛选全部、上涨、下跌、持平或待更新。筛选只改变列表，顶部统计仍覆盖当前标签的全部自选。下拉或点底部刷新按钮更新，点单项打开东方财富详情。
+2. **查看行情**：点漏斗选择涨跌条件。选择后选项自动收起，点条件标签可重选，点标签的 × 清除。筛选只改变列表，顶部统计仍覆盖当前标签的全部自选。下拉或点底部刷新按钮更新，点单项打开东方财富详情。
 3. **录入持仓**：长按一行 →「编辑持仓」。填实际份额或股数；如果只知道市值，选「按金额」，核对页面上的报价、日期和折算数量后保存。没有带日期的有效报价时，仍可按数量录入。
 4. **查看收益**：回到看板，点眼睛图标隐藏或显示金额。基金和股票分别统计，未录入持仓的标的只参与涨跌数量统计。
 5. **清除或移除**：「编辑持仓」→「清除持仓」→「确认清除」只清空数量，保留自选。若要移出有持仓的标的，请先清除持仓，再长按选择「移出自选」。
@@ -54,7 +54,7 @@
 
 ## 看板与设置
 
-- **看板**：默认浅色航空蓝主题，也可切换深色。基金与股票标签显示自选数量，卡片按涨跌分组，区分估值、正式净值和待更新状态。
+- **看板**：默认浅色航空蓝主题，也可切换深色。基金与股票标签显示自选数量，与操作按钮同排。行情按涨跌分组，同组共用一张卡片。长按菜单可下滑关闭。
 - **设置**：深色 / 浅色主题、红涨绿跌、仅交易时段自动刷新、15/30/60 秒刷新间隔、联接 ETF 估算、指数拟合估算、自选管理。
 - **刷新与缓存**：启动时先显示缓存，再联网更新。开启「仅交易时段自动刷新」后，关注的市场都休市时暂停常规定时刷新；启动、手动刷新和晚间净值检查不等同于常规定时刷新。
 - **应用内更新**：启动后静默检查 GitHub Releases，有新版本时顶部显示横幅；设置页「关于与更新」可手动检查、查看更新说明、下载校验并调起系统安装器。
@@ -97,7 +97,9 @@
 
 使用 [nsh](https://nsh.dev) **0.11.1** 和 [fin-ui](https://github.com/aimpact-inc/fin-ui) **0.11.0**（Apache-2.0）。`Sparkline` 绘制行情走势，`DeltaBadge` 显示涨跌幅和收益率，`LedgerFigures` 展示各币种的损益与参考市值，`WeightBar` 显示数据不完整时的收益覆盖比例。持仓计算和行情缓存仍由应用负责。
 
-`fin-ui` 是 Rust 原生模块。请提交 `nsh.lock`，开发和测试需 Rust stable、宿主链接器和 libclang，首次构建会编译本地测试宿主。Android 打包还需 `rustup target add aarch64-linux-android`、Android NDK、Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21。配置 `ANDROID_HOME` 和 `JAVA_HOME`，独立安装的 NDK 和 libclang 分别指定 `ANDROID_NDK_HOME` 和 `LIBCLANG_PATH`。Windows 建议选择装有 Android target 的 MSVC 工具链。通用预构建运行时不包含 fin-ui，不能替代本项目的原生构建。
+通用界面使用 [nsh-ui 0.2.x](https://github.com/native-shell/nsh-ui) 的标签、筛选、输入、开关和弹层等组件。两套库共享 [应用主题](src/ui/theme.ts)。持仓输入保留原始文本，金额和份额在业务层分别校验，失焦时不会自动改写数字。
+
+两套库均为 Rust 原生模块。请提交 `nsh.lock`，开发和测试需 Rust stable、宿主链接器和 libclang，首次构建会编译本地测试宿主。Android 打包还需 `rustup target add aarch64-linux-android`、Android NDK、Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`）和 JDK 21。配置 `ANDROID_HOME` 和 `JAVA_HOME`，独立安装的 NDK 和 libclang 分别指定 `ANDROID_NDK_HOME` 和 `LIBCLANG_PATH`。Windows 建议选择装有 Android target 的 MSVC 工具链。通用预构建运行时不能替代本项目的原生构建。
 
 ```sh
 nsh check                  # 类型检查
@@ -135,3 +137,4 @@ docs/                   旧版实机截图
 - 调试包与正式包签名不同，不能直接覆盖安装。请优先使用同签名安装包，避免卸载导致本地持仓丢失。
 - 界面使用 [Lucide](https://lucide.dev/) 图标，见[图标许可证](assets/icons/LICENSE.lucide)。
 - 金融组件：[fin-ui 许可证](third-party/fin-ui/LICENSE) · [版权声明](third-party/fin-ui/NOTICE)。
+- 通用组件：[nsh-ui 许可证](third-party/nsh-ui/LICENSE)。
